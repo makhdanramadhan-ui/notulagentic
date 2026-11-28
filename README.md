@@ -93,7 +93,15 @@ Base URLs and provider presets are planned for M3. Free tiers and quotas are set
 
 ## Installation
 
-Not yet available. Desktop installers (`.exe`, `.dmg`, `.AppImage`) are planned for M6.
+### Windows (x64)
+
+1. Download `NotulAgentic Setup 0.1.0.exe` from [GitHub Releases](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest).
+2. Run the installer. Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
+3. Open **NotulAgentic** from the Start Menu or Desktop shortcut. On first launch, initial database and workflow setup takes about 20–30 seconds.
+
+### macOS and Linux
+
+Prebuilt `.dmg` and `.AppImage` installers are not yet published. You can run from source using the [Development](#development) steps below.
 
 ## Development
 

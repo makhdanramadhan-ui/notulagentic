@@ -220,30 +220,30 @@ export class RuntimeSupervisor {
   async start(): Promise<RuntimeStatus> {
     const { nodeBin, engineEntry, n8nBin, workflowsDir, n8nUserFolder, dataDir } =
       this.options.paths;
-    if (!existsSync(nodeBin)) throw new Error(`Bundled Node.js not found: ${nodeBin}`);
-    if (!existsSync(engineEntry)) throw new Error(`Engine entry not found: ${engineEntry}`);
-    if (!existsSync(n8nBin)) throw new Error(`Embedded n8n not found: ${n8nBin}`);
-    if (!existsSync(workflowsDir)) throw new Error(`Workflows dir not found: ${workflowsDir}`);
-
-    mkdirSync(n8nUserFolder, { recursive: true });
-    mkdirSync(dataDir, { recursive: true });
-
-    const enginePort = await findFreePort("127.0.0.1");
-    const n8nPort = await findFreePort("127.0.0.1");
-    const brokerPort = await findFreePort("127.0.0.1");
-    const engineUrl = `http://127.0.0.1:${enginePort}`;
-    const n8nUrl = `http://127.0.0.1:${n8nPort}`;
-
-    this.emitStatus({
-      engine: "starting",
-      n8n: "pending",
-      workflow: "pending",
-      engineUrl,
-      n8nUrl,
-      error: undefined
-    });
 
     try {
+      if (!existsSync(nodeBin)) throw new Error(`Bundled Node.js not found: ${nodeBin}`);
+      if (!existsSync(engineEntry)) throw new Error(`Engine entry not found: ${engineEntry}`);
+      if (!existsSync(n8nBin)) throw new Error(`Embedded n8n not found: ${n8nBin}`);
+      if (!existsSync(workflowsDir)) throw new Error(`Workflows dir not found: ${workflowsDir}`);
+
+      mkdirSync(n8nUserFolder, { recursive: true });
+      mkdirSync(dataDir, { recursive: true });
+
+      const enginePort = await findFreePort("127.0.0.1");
+      const n8nPort = await findFreePort("127.0.0.1");
+      const brokerPort = await findFreePort("127.0.0.1");
+      const engineUrl = `http://127.0.0.1:${enginePort}`;
+      const n8nUrl = `http://127.0.0.1:${n8nPort}`;
+
+      this.emitStatus({
+        engine: "starting",
+        n8n: "pending",
+        workflow: "pending",
+        engineUrl,
+        n8nUrl,
+        error: undefined
+      });
       this.engineProc = spawn(nodeBin, [engineEntry], {
         env: {
           ...process.env,

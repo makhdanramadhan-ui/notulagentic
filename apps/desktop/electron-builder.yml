@@ -7,20 +7,10 @@ directories:
 files:
   - dist/**/*
   - package.json
+afterPack: ../../scripts/after-pack.cjs
 extraResources:
-  - from: build-resources/engine
-    to: engine
   - from: ../../resources/bin/win32-x64
     to: bin/win32-x64
-  - from: ../../resources/n8n
-    to: n8n
-    filter:
-      - "**/*"
-      - "!**/*.map"
-      - "!**/*.d.ts"
-      - "!**/test/**"
-      - "!**/tests/**"
-      - "!**/__tests__/**"
   - from: ../../workflows
     to: workflows
   - from: ../../resources/prompts

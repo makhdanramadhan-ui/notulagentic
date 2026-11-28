@@ -17,7 +17,7 @@ import {
   type OwnerCredentials
 } from "./supervisor.js";
 
-const { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage } = electron;
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } = electron;
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const desktopDir = path.resolve(currentDir, "..", "..");
@@ -151,11 +151,13 @@ async function startRuntime(): Promise<RuntimeStatus> {
 }
 
 function createWindow(): void {
+  Menu.setApplicationMenu(null);
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 1024,
     minHeight: 680,
+    autoHideMenuBar: true,
     show: process.env.NA_ELECTRON_SMOKE !== "1" && process.env.NA_M2_E2E !== "1",
     title: "NotulAgentic",
     webPreferences: {

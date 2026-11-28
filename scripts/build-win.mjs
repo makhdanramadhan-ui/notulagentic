@@ -1,10 +1,12 @@
-import { existsSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = path.join(rootDir, "apps", "desktop");
+const engineSrcDir = path.join(rootDir, "packages", "engine");
+const sharedSrcDir = path.join(rootDir, "packages", "shared");
 const engineDeployDir = path.join(desktopDir, "build-resources", "engine");
 
 function run(cmd, args, cwd) {
@@ -21,19 +23,53 @@ function run(cmd, args, cwd) {
 console.log("1/3 Building workspace packages...");
 run("pnpm", ["build"], rootDir);
 
-console.log("2/3 Deploying standalone @notulagentic/engine...");
+console.log("2/3 Building flat standalone @notulagentic/engine...");
 if (existsSync(engineDeployDir)) {
   rmSync(engineDeployDir, { recursive: true, force: true });
 }
-run(
-  "pnpm",
-  ["--filter", "@notulagentic/engine", "deploy", "--prod", "--legacy", engineDeployDir],
-  rootDir
+mkdirSync(engineDeployDir, { recursive: true });
+
+const enginePkg = JSON.parse(readFileSync(path.join(engineSrcDir, "package.json"), "utf8"));
+const standaloneDeps = { ...(enginePkg.dependencies ?? {}) };
+delete standaloneDeps["@notulagentic/shared"];
+
+writeFileSync(
+  path.join(engineDeployDir, "package.json"),
+  JSON.stringify(
+    {
+      name: enginePkg.name,
+      version: enginePkg.version,
+      private: true,
+      type: enginePkg.type,
+      main: enginePkg.main,
+      dependencies: standaloneDeps
+    },
+    null,
+    2
+  ),
+  "utf8"
 );
 
-console.log("3/3 Building Windows NSIS installer (.exe)...");
+cpSync(path.join(engineSrcDir, "dist"), path.join(engineDeployDir, "dist"), { recursive: true });
+run("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], engineDeployDir);
+
+const sharedDestDir = path.join(engineDeployDir, "node_modules", "@notulagentic", "shared");
+mkdirSync(sharedDestDir, { recursive: true });
+cpSync(path.join(sharedSrcDir, "package.json"), path.join(sharedDestDir, "package.json"));
+cpSync(path.join(sharedSrcDir, "dist"), path.join(sharedDestDir, "dist"), { recursive: true });
+
+const dirOnly = process.argv.includes("--dir");
+console.log(dirOnly ? "3/3 Building unpacked Windows app (--dir)..." : "3/3 Building Windows NSIS installer (.exe)...");
 run(
   "pnpm",
-  ["exec", "electron-builder", "--win", "--x64", "--config", "electron-builder.yml"],
+  [
+    "exec",
+    "electron-builder",
+    "--win",
+    "--x64",
+    ...(dirOnly ? ["--dir"] : []),
+    "--config",
+    "electron-builder.yml"
+  ],
   desktopDir
 );
