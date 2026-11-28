@@ -26,7 +26,7 @@ Sumber kebenaran: [docs/PRD.md](docs/PRD.md). Keputusan teknis & hasil `[VERIFIK
 | 2026-11-28 | Spike M0 embedded n8n + Electron | `ad872ec`, `fd06672` | `verify-m0-spike.mjs` & `verify-m0-electron.mjs` -> exit 0 |
 | 2026-11-28 | M1 Engine dasar | `15a3789`, `3be7ca7` | `pnpm build/typecheck/lint/test` -> 24 passed (exit 0) |
 | 2026-11-28 | M2 Workflow tanpa LLM + UI inti | `10ec3a3`, `e4cf377` | `pnpm test` -> 26 passed; `verify-m2-e2e.mjs` & `verify-axe-ui.mjs` -> exit 0 |
-| 2026-11-28 | M3 LLM gateway, validasi, S1 Wizard & S8 Settings | (commit berikutnya) | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 30 passed (exit 0); `verify-axe-ui.mjs` -> exit 0 (0 serious/critical) |
+| 2026-11-28 | M3 LLM gateway, validasi, S1 Wizard & S8 Settings | `efa9d1d` | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 30 passed (exit 0); `verify-axe-ui.mjs` -> exit 0 (0 serious/critical) |
 
 ## Langkah berikutnya (M4 — Rapat)
 
