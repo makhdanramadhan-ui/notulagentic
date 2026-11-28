@@ -21,6 +21,11 @@ Deterministic mode and OpenAI-compatible LLM mode are supported for documents, s
 | Data (XLSX, CSV) | Per-sheet and per-column statistics (sum, mean, median, min, max, std, Q1/Q3, IQR outliers), duplicate row counts, daily/monthly trends, interactive trend charts | Narrative explanation grounded strictly in computed metrics, with automatic number validation (`number_mismatch` warning) |
 | WhatsApp chats (`.txt` / `.zip`) | Message counts per author, busiest hour/day, shared links and files, `@mentions`, unanswered questions (120 min window), candidate tasks and decisions | Topic summary, decisions, tasks, and open questions with message-line citations |
 | Meetings (MP3, M4A, WAV, MP4, WEBM) | Timestamped transcript via local `whisper.cpp` + `ffmpeg` or provider, extractive summary, candidate tasks | Timestamped transcript plus structured meeting notes, decisions, tasks, and open questions |
+| Automation Routines | Manual block builder for scheduled folder, email (IMAP/SMTP), Telegram, WhatsApp export folder, and local history routines with deterministic summaries and stats | Natural-language chat builder that plans routines from validated blocks with automatic repair, permission review card, and dry-run preview |
+
+### Automation Routines (self-hosted)
+
+Routines run locally on your machine via embedded n8n and Engine—no external NotulAgentic server is involved. Your machine must stay powered on and awake (with NotulAgentic open or minimized to the system tray) for scheduled runs to execute. If the machine was off when a run was due, NotulAgentic offers to run or skip missed schedules on next launch. All credentials (IMAP/SMTP app passwords, Telegram bot tokens, LLM keys) are encrypted with OS `safeStorage` and never stored in n8n or plain-text SQLite.
 | Export | DOCX, Markdown, and clipboard copy | Same |
 
 ## How it works

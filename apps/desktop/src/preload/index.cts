@@ -99,6 +99,37 @@ export interface NotulAgenticApi {
   checkForUpdates: () => Promise<UpdateState>;
   downloadUpdate: () => Promise<UpdateState>;
   installUpdate: () => Promise<boolean>;
+  openFolderDialog: () => Promise<string | null>;
+  getLoginItem: () => Promise<boolean>;
+  setLoginItem: (enabled: boolean) => Promise<boolean>;
+  getRoutinesCatalog: () => Promise<unknown>;
+  listRoutines: () => Promise<unknown[]>;
+  getRoutine: (id: string) => Promise<unknown>;
+  createRoutine: (payload: unknown) => Promise<unknown>;
+  updateRoutine: (id: string, payload: unknown) => Promise<unknown>;
+  deleteRoutine: (id: string) => Promise<boolean>;
+  validateRoutine: (plan: unknown) => Promise<unknown>;
+  runRoutineBuilder: (payload: unknown) => Promise<unknown>;
+  dryRunRoutine: (id: string) => Promise<unknown>;
+  runRoutineNow: (id: string, payload?: unknown) => Promise<unknown>;
+  activateRoutine: (id: string) => Promise<unknown>;
+  pauseRoutine: (id: string) => Promise<unknown>;
+  listMissedRuns: () => Promise<unknown[]>;
+  clearRoutineMessages: (id: string) => Promise<boolean>;
+  listConnections: () => Promise<unknown>;
+  saveConnection: (payload: {
+    id?: string;
+    kind: string;
+    label: string;
+    config: Record<string, unknown>;
+    secret?: string;
+  }) => Promise<unknown>;
+  deleteConnection: (id: string) => Promise<boolean>;
+  testConnection: (id: string) => Promise<{ ok: boolean; detail: string; extra?: Record<string, unknown> }>;
+  discoverTelegramChats: (id: string) => Promise<{ ok: boolean; chats: Array<{ chatId: string; title: string; type: string }> }>;
+  requestEmailRecipientCode: (payload: { connectionId: string; address: string }) => Promise<unknown>;
+  confirmEmailRecipientCode: (payload: { connectionId: string; address: string; code: string; displayName?: string }) => Promise<unknown>;
+  addTelegramRecipient: (payload: { connectionId: string; chatId: string; displayName?: string }) => Promise<unknown>;
 }
 
 const api: NotulAgenticApi = {
@@ -153,7 +184,32 @@ const api: NotulAgenticApi = {
   },
   checkForUpdates: () => ipcRenderer.invoke("updater:check"),
   downloadUpdate: () => ipcRenderer.invoke("updater:download"),
-  installUpdate: () => ipcRenderer.invoke("updater:install")
+  installUpdate: () => ipcRenderer.invoke("updater:install"),
+  openFolderDialog: () => ipcRenderer.invoke("dialog:open-folder"),
+  getLoginItem: () => ipcRenderer.invoke("app:login-item-get"),
+  setLoginItem: (enabled) => ipcRenderer.invoke("app:login-item-set", enabled),
+  getRoutinesCatalog: () => ipcRenderer.invoke("routines:catalog"),
+  listRoutines: () => ipcRenderer.invoke("routines:list"),
+  getRoutine: (id) => ipcRenderer.invoke("routines:get", id),
+  createRoutine: (payload) => ipcRenderer.invoke("routines:create", payload),
+  updateRoutine: (id, payload) => ipcRenderer.invoke("routines:update", id, payload),
+  deleteRoutine: (id) => ipcRenderer.invoke("routines:delete", id),
+  validateRoutine: (plan) => ipcRenderer.invoke("routines:validate", plan),
+  runRoutineBuilder: (payload) => ipcRenderer.invoke("routines:builder", payload),
+  dryRunRoutine: (id) => ipcRenderer.invoke("routines:dry-run", id),
+  runRoutineNow: (id, payload) => ipcRenderer.invoke("routines:run-now", id, payload),
+  activateRoutine: (id) => ipcRenderer.invoke("routines:activate", id),
+  pauseRoutine: (id) => ipcRenderer.invoke("routines:pause", id),
+  listMissedRuns: () => ipcRenderer.invoke("routines:missed"),
+  clearRoutineMessages: (id) => ipcRenderer.invoke("routines:clear-messages", id),
+  listConnections: () => ipcRenderer.invoke("connections:list"),
+  saveConnection: (payload) => ipcRenderer.invoke("connections:save", payload),
+  deleteConnection: (id) => ipcRenderer.invoke("connections:delete", id),
+  testConnection: (id) => ipcRenderer.invoke("connections:test", id),
+  discoverTelegramChats: (id) => ipcRenderer.invoke("connections:telegram-discover", id),
+  requestEmailRecipientCode: (payload) => ipcRenderer.invoke("recipients:request-email-code", payload),
+  confirmEmailRecipientCode: (payload) => ipcRenderer.invoke("recipients:confirm-email-code", payload),
+  addTelegramRecipient: (payload) => ipcRenderer.invoke("recipients:add-telegram", payload)
 };
 
 contextBridge.exposeInMainWorld("notulagentic", api);

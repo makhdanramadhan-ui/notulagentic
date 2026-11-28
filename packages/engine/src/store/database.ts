@@ -14,6 +14,7 @@ import {
   type ResultMode
 } from "@notulagentic/shared";
 import { MIGRATIONS } from "./migrations/001_init.js";
+import { MIGRATION_002_ROUTINES } from "./migrations/002_routines.js";
 
 export interface JobFilter {
   search?: string;
@@ -92,11 +93,20 @@ export class EngineStore {
       "INSERT INTO _migrations (version, name, applied_at) VALUES (?, ?, ?)"
     );
 
-    for (const migration of MIGRATIONS) {
+    const allMigrations = [
+      ...MIGRATIONS,
+      { version: 2, name: "002_routines", sql: MIGRATION_002_ROUTINES }
+    ];
+
+    for (const migration of allMigrations) {
       if (applied.has(migration.version)) continue;
       this.db.exec(migration.sql);
       insertMigration.run(migration.version, migration.name, new Date().toISOString());
     }
+  }
+
+  getRawDb(): DatabaseSync {
+    return this.db;
   }
 
   close(): void {

@@ -252,6 +252,12 @@ export class RuntimeSupervisor {
           NA_N8N_URL: n8nUrl,
           NA_WEBHOOK_SECRET: this.webhookSecret,
           NA_DATA_DIR: dataDir,
+          ...(this.options.ownerCredentials
+            ? {
+                NA_N8N_OWNER_EMAIL: this.options.ownerCredentials.email,
+                NA_N8N_OWNER_PASSWORD: this.options.ownerCredentials.password
+              }
+            : {}),
           ...(this.options.paths.promptsDir ? { NA_PROMPTS_DIR: this.options.paths.promptsDir } : {})
         },
         windowsHide: true,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  CalendarClock,
   Columns2,
   Download,
   FileText,
@@ -17,6 +18,7 @@ import { TRANSLATIONS } from "./i18n/translations";
 import { useUiStore, type Screen } from "./store/uiStore";
 import type { UpdateState } from "./vite-env";
 import { AuroraBackground, NeuButton, ToastStack } from "./components/ui/Primitives";
+import { AutomationScreen } from "./screens/AutomationScreen";
 import { CompareScreen } from "./screens/CompareScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
@@ -87,6 +89,7 @@ export function App() {
     { id: "home", label: t.navHome, icon: Home },
     { id: "history", label: t.navHistory, icon: History },
     { id: "compare", label: lang === "id" ? "Bandingkan" : "Compare", icon: Columns2 },
+    { id: "automation", label: "Automation", icon: CalendarClock },
     { id: "workflow", label: t.navWorkflow, icon: Workflow },
     { id: "settings", label: t.navSettings, icon: Sliders }
   ];
@@ -282,6 +285,7 @@ export function App() {
                     {screen === "result" ? <ResultScreen /> : null}
                     {screen === "history" ? <HistoryScreen /> : null}
                     {screen === "compare" ? <CompareScreen /> : null}
+                    {screen === "automation" ? <AutomationScreen /> : null}
                     {screen === "workflow" ? (
                       <div className="flex flex-col gap-4">
                         <h1 className="text-[22px] font-bold m-0">{t.navWorkflow}</h1>

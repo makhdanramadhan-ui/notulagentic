@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Download, Eye, EyeOff, Plus, RefreshCw, Trash2, Wand2 } from "lucide-react";
-import type { ProviderProfile } from "@notulagentic/shared";
+import {
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Mail,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Wand2
+} from "lucide-react";
+import type { ConnectionRecord, ProviderProfile, VerifiedRecipient } from "@notulagentic/shared";
 import { TRANSLATIONS } from "../i18n/translations";
 import { useUiStore } from "../store/uiStore";
 import type { ProviderPresetInfo, UpdateState } from "../vite-env";
@@ -18,9 +30,23 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
   } = useUiStore();
   const t = TRANSLATIONS[lang];
 
-  const [tab, setTab] = useState<"models" | "privacy" | "appearance" | "about">("models");
+  const [tab, setTab] = useState<"models" | "connections" | "privacy" | "appearance" | "about">("models");
   const [presets, setPresets] = useState<ProviderPresetInfo[]>([]);
   const [providers, setProviders] = useState<ProviderProfile[]>([]);
+  const [connections, setConnections] = useState<ConnectionRecord[]>([]);
+  const [verifiedRecipients, setVerifiedRecipients] = useState<VerifiedRecipient[]>([]);
+  const [openAtLogin, setOpenAtLogin] = useState(false);
+
+  const [connKind, setConnKind] = useState<"email" | "telegram" | "folder">("folder");
+  const [connLabel, setConnLabel] = useState("Folder Laporan");
+  const [connFolderPath, setConnFolderPath] = useState("");
+  const [connEmail, setConnEmail] = useState("");
+  const [connImapHost, setConnImapHost] = useState("imap.gmail.com");
+  const [connImapPort, setConnImapPort] = useState(993);
+  const [connSmtpHost, setConnSmtpHost] = useState("smtp.gmail.com");
+  const [connSmtpPort, setConnSmtpPort] = useState(465);
+  const [connSecret, setConnSecret] = useState("");
+  const [discoveredChats, setDiscoveredChats] = useState<Array<{ chatId: string; title: string; type: string }>>([]);
   const [localDetected, setLocalDetected] = useState<{
     ollama: { available: boolean; models: string[] };
     lmstudio: { available: boolean; models: string[] };
@@ -37,16 +63,21 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
 
   const load = useCallback(async () => {
-    const [p, saved, local, upd] = await Promise.all([
+    const [p, saved, local, upd, connRes, loginOn] = await Promise.all([
       window.notulagentic.getLlmPresets(),
       window.notulagentic.listProviders(),
       window.notulagentic.detectLocalLlm(),
-      window.notulagentic.getUpdateState()
+      window.notulagentic.getUpdateState(),
+      window.notulagentic.listConnections(),
+      window.notulagentic.getLoginItem()
     ]);
     setPresets(p);
     setProviders(saved);
     setLocalDetected(local);
     setUpdateState(upd);
+    setConnections(connRes.connections);
+    setVerifiedRecipients(connRes.verifiedRecipients);
+    setOpenAtLogin(loginOn);
   }, []);
 
   useEffect(() => {
@@ -135,6 +166,7 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
         onChange={setTab}
         options={[
           { value: "models", label: "Mode & Model" },
+          { value: "connections", label: "Koneksi" },
           { value: "privacy", label: "Privasi" },
           { value: "appearance", label: t.navSettings },
           { value: "about", label: "Tentang" }
@@ -272,6 +304,296 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
                 ))}
               </ul>
             )}
+          </GlassPanel>
+        </div>
+      ) : null}
+
+      {tab === "connections" ? (
+        <div className="flex flex-col gap-5">
+          <GlassPanel className="p-5 flex flex-col gap-3">
+            <h2 className="text-[16px] font-semibold m-0">Tambah Koneksi Automation</h2>
+            <NeuSegmented
+              ariaLabel="Jenis koneksi"
+              value={connKind}
+              onChange={(k) => {
+                setConnKind(k);
+                setConnLabel(
+                  k === "folder" ? "Folder Laporan" : k === "email" ? "Gmail Utama" : "Bot Telegram"
+                );
+              }}
+              options={[
+                { value: "folder", label: "Folder Lokal" },
+                { value: "email", label: "Email (IMAP/SMTP)" },
+                { value: "telegram", label: "Bot Telegram" }
+              ]}
+            />
+
+            <label className="flex flex-col gap-1 text-[13px]">
+              Label koneksi
+              <input
+                value={connLabel}
+                onChange={(e) => setConnLabel(e.target.value)}
+                className="neu-inset px-3 py-2 min-h-[40px]"
+              />
+            </label>
+
+            {connKind === "folder" ? (
+              <div className="flex gap-2">
+                <input
+                  value={connFolderPath}
+                  onChange={(e) => setConnFolderPath(e.target.value)}
+                  placeholder="Pilih folder lokal yang diizinkan..."
+                  className="neu-inset px-3 py-2 min-h-[40px] flex-1 font-mono-num text-[13px]"
+                />
+                <NeuButton
+                  onClick={async () => {
+                    const picked = await window.notulagentic.openFolderDialog();
+                    if (picked) setConnFolderPath(picked);
+                  }}
+                >
+                  <FolderOpen className="w-4 h-4" /> Pilih Folder
+                </NeuButton>
+              </div>
+            ) : null}
+
+            {connKind === "email" ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
+                <label className="flex flex-col gap-1">
+                  Alamat email
+                  <input
+                    value={connEmail}
+                    onChange={(e) => setConnEmail(e.target.value)}
+                    placeholder="kamu@gmail.com"
+                    className="neu-inset px-3 py-2 min-h-[40px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  App Password (disimpan terenkripsi via safeStorage)
+                  <input
+                    type="password"
+                    value={connSecret}
+                    onChange={(e) => setConnSecret(e.target.value)}
+                    placeholder="xxxx xxxx xxxx xxxx"
+                    className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  IMAP Host
+                  <input
+                    value={connImapHost}
+                    onChange={(e) => setConnImapHost(e.target.value)}
+                    className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  SMTP Host
+                  <input
+                    value={connSmtpHost}
+                    onChange={(e) => setConnSmtpHost(e.target.value)}
+                    className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+                  />
+                </label>
+              </div>
+            ) : null}
+
+            {connKind === "telegram" ? (
+              <div className="flex flex-col gap-2 text-[13px]">
+                <p className="m-0 text-[12px]" style={{ color: "var(--text-2)" }}>
+                  Buat bot lewat <strong>@BotFather</strong>, masukkan ke grup, matikan{" "}
+                  <code>/setprivacy</code> (atau jadikan admin), lalu keluarkan & masukkan ulang bot
+                  ke grup agar dapat membaca pesan.
+                </p>
+                <label className="flex flex-col gap-1">
+                  Token Bot Telegram
+                  <input
+                    type="password"
+                    value={connSecret}
+                    onChange={(e) => setConnSecret(e.target.value)}
+                    placeholder="123456:ABC-DEF..."
+                    className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+                  />
+                </label>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              <NeuButton
+                variant="primary"
+                onClick={async () => {
+                  try {
+                    const config =
+                      connKind === "folder"
+                        ? { path: connFolderPath.trim() }
+                        : connKind === "email"
+                          ? {
+                              email: connEmail.trim(),
+                              imapHost: connImapHost.trim(),
+                              imapPort: connImapPort,
+                              smtpHost: connSmtpHost.trim(),
+                              smtpPort: connSmtpPort
+                            }
+                          : { allowedChatIds: [] };
+                    const saved = await window.notulagentic.saveConnection({
+                      kind: connKind,
+                      label: connLabel.trim() || connKind,
+                      config,
+                      secret: connSecret.trim() || undefined
+                    });
+                    setConnSecret("");
+                    pushToast("success", `Koneksi "${saved.label}" tersimpan.`);
+                    await load();
+                  } catch (err) {
+                    pushToast("error", err instanceof Error ? err.message : String(err));
+                  }
+                }}
+              >
+                <Plus className="w-4 h-4" /> Simpan Koneksi
+              </NeuButton>
+              {connKind === "email" ? (
+                <>
+                  <NeuButton
+                    onClick={() => {
+                      setConnImapHost("imap.gmail.com");
+                      setConnImapPort(993);
+                      setConnSmtpHost("smtp.gmail.com");
+                      setConnSmtpPort(465);
+                    }}
+                  >
+                    Preset Gmail
+                  </NeuButton>
+                  <NeuButton
+                    onClick={() => {
+                      setConnImapHost("outlook.office365.com");
+                      setConnImapPort(993);
+                      setConnSmtpHost("smtp.office365.com");
+                      setConnSmtpPort(587);
+                    }}
+                  >
+                    Preset Outlook
+                  </NeuButton>
+                </>
+              ) : null}
+            </div>
+          </GlassPanel>
+
+          <GlassPanel className="p-5 flex flex-col gap-3">
+            <h2 className="text-[16px] font-semibold m-0">Koneksi Tersimpan ({connections.length})</h2>
+            {connections.length === 0 ? (
+              <p className="text-[13px] m-0" style={{ color: "var(--text-3)" }}>
+                Belum ada koneksi tersimpan.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {connections.map((c) => (
+                  <div
+                    key={c.id}
+                    className="p-3.5 rounded-[14px] border flex flex-wrap items-center justify-between gap-3"
+                    style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      {c.kind === "email" ? (
+                        <Mail className="w-4 h-4" />
+                      ) : c.kind === "telegram" ? (
+                        <MessageSquare className="w-4 h-4" />
+                      ) : (
+                        <FolderOpen className="w-4 h-4" />
+                      )}
+                      <div>
+                        <div className="font-semibold text-[13px]">
+                          {c.label}{" "}
+                          <span className="text-[11px] font-mono-num opacity-70">[{c.status}]</span>
+                        </div>
+                        <div className="text-[12px] font-mono-num" style={{ color: "var(--text-3)" }}>
+                          {c.id}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <NeuButton
+                        onClick={async () => {
+                          const r = await window.notulagentic.testConnection(c.id);
+                          pushToast(r.ok ? "success" : "error", r.detail);
+                          await load();
+                        }}
+                      >
+                        <CheckCircle2 className="w-4 h-4" /> Tes
+                      </NeuButton>
+                      {c.kind === "telegram" ? (
+                        <NeuButton
+                          onClick={async () => {
+                            const r = await window.notulagentic.discoverTelegramChats(c.id);
+                            setDiscoveredChats(r.chats);
+                            pushToast("info", `Ditemukan ${r.chats.length} chat Telegram.`);
+                          }}
+                        >
+                          Deteksi Grup
+                        </NeuButton>
+                      ) : null}
+                      <NeuButton
+                        aria-label={`Hapus ${c.label}`}
+                        onClick={async () => {
+                          await window.notulagentic.deleteConnection(c.id);
+                          await load();
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </NeuButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {discoveredChats.length > 0 ? (
+              <div className="flex flex-col gap-2 pt-2">
+                <div className="text-[13px] font-semibold">Chat Telegram terdeteksi:</div>
+                {discoveredChats.map((ch) => (
+                  <div
+                    key={ch.chatId}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] text-[12px]"
+                    style={{ background: "var(--bg)" }}
+                  >
+                    <span>
+                      {ch.title} ({ch.chatId})
+                    </span>
+                    <NeuButton
+                      onClick={async () => {
+                        const tgConn = connections.find((c) => c.kind === "telegram");
+                        if (!tgConn) return;
+                        await window.notulagentic.addTelegramRecipient({
+                          connectionId: tgConn.id,
+                          chatId: ch.chatId,
+                          displayName: ch.title
+                        });
+                        pushToast("success", `Chat ${ch.title} diverifikasi.`);
+                        await load();
+                      }}
+                    >
+                      Verifikasi Chat
+                    </NeuButton>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {verifiedRecipients.length > 0 ? (
+              <div className="text-[12px] pt-2" style={{ color: "var(--text-3)" }}>
+                Penerima terverifikasi: {verifiedRecipients.map((r) => `${r.displayName} (${r.address})`).join(", ")}
+              </div>
+            ) : null}
+          </GlassPanel>
+
+          <GlassPanel className="p-5 max-w-lg">
+            <NeuToggle
+              label="Jalankan NotulAgentic otomatis saat login"
+              checked={openAtLogin}
+              onChange={(val) => {
+                void window.notulagentic.setLoginItem(val).then((next) => {
+                  setOpenAtLogin(next);
+                  pushToast("info", next ? "Aktif saat login." : "Nonaktif saat login.");
+                });
+              }}
+            />
           </GlassPanel>
         </div>
       ) : null}

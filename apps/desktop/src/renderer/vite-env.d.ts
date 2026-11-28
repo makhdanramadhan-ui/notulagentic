@@ -1,13 +1,24 @@
 /// <reference types="vite/client" />
 import type {
+  AllowedFolder,
+  BuilderResponse,
+  ConnectionRecord,
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  MissedRunItem,
+  PermissionEntry,
   PresetId,
   ProviderProfile,
   Result,
+  RoutineMessage,
+  RoutinePlan,
+  RoutineRecord,
+  RoutineRunRecord,
   RuntimeStatus,
-  SpikeHelloResponse
+  SpikeHelloResponse,
+  ValidationIssue,
+  VerifiedRecipient
 } from "@notulagentic/shared";
 
 export interface DetectedFileInfo {
@@ -113,6 +124,99 @@ interface NotulAgenticApi {
   checkForUpdates: () => Promise<UpdateState>;
   downloadUpdate: () => Promise<UpdateState>;
   installUpdate: () => Promise<boolean>;
+  openFolderDialog: () => Promise<string | null>;
+  getLoginItem: () => Promise<boolean>;
+  setLoginItem: (enabled: boolean) => Promise<boolean>;
+  getRoutinesCatalog: () => Promise<{
+    ok: true;
+    blocks: Array<{
+      id: string;
+      kind: string;
+      title: string;
+      titleEn: string;
+      description: string;
+      input: string | null;
+      output: string | null;
+      requiresLlm: boolean;
+    }>;
+    emailPresets: Record<
+      string,
+      { label: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number; note: string }
+    >;
+  }>;
+  listRoutines: () => Promise<RoutineRecord[]>;
+  getRoutine: (id: string) => Promise<{
+    ok: true;
+    routine: RoutineRecord;
+    runs: RoutineRunRecord[];
+    messages: RoutineMessage[];
+    permissions: PermissionEntry[];
+  }>;
+  createRoutine: (payload: {
+    plan: RoutinePlan;
+    builderProfileId?: string;
+    allowInvalidDraft?: boolean;
+  }) => Promise<{ ok: boolean; routine?: RoutineRecord; issues?: ValidationIssue[] }>;
+  updateRoutine: (
+    id: string,
+    payload: { plan?: RoutinePlan; builderProfileId?: string | null }
+  ) => Promise<{ ok: true; routine: RoutineRecord }>;
+  deleteRoutine: (id: string) => Promise<boolean>;
+  validateRoutine: (
+    plan: unknown
+  ) => Promise<{ ok: true; valid: boolean; plan?: RoutinePlan; issues: ValidationIssue[] }>;
+  runRoutineBuilder: (payload: {
+    routineId?: string;
+    message: string;
+    profileId?: string;
+    timezone?: string;
+  }) => Promise<{
+    ok: boolean;
+    response: BuilderResponse;
+    attempts: number;
+    validationIssues?: ValidationIssue[];
+    diff?: { added: string[]; changed: string[]; removed: string[] };
+    lastDraftPlan?: unknown;
+  }>;
+  dryRunRoutine: (id: string) => Promise<{ ok: true; run: RoutineRunRecord }>;
+  runRoutineNow: (
+    id: string,
+    payload?: { triggerKind?: "manual" | "catchup"; scheduledFor?: string }
+  ) => Promise<{ ok: true; run: RoutineRunRecord }>;
+  activateRoutine: (id: string) => Promise<{ ok: true; routine: RoutineRecord; workflowId: string }>;
+  pauseRoutine: (id: string) => Promise<{ ok: true; routine: RoutineRecord }>;
+  listMissedRuns: () => Promise<MissedRunItem[]>;
+  clearRoutineMessages: (id: string) => Promise<boolean>;
+  listConnections: () => Promise<{
+    ok: true;
+    connections: ConnectionRecord[];
+    allowedFolders: AllowedFolder[];
+    verifiedRecipients: VerifiedRecipient[];
+  }>;
+  saveConnection: (payload: {
+    id?: string;
+    kind: "email" | "telegram" | "folder";
+    label: string;
+    config: Record<string, unknown>;
+    secret?: string;
+  }) => Promise<ConnectionRecord>;
+  deleteConnection: (id: string) => Promise<boolean>;
+  testConnection: (id: string) => Promise<{ ok: boolean; detail: string; extra?: Record<string, unknown> }>;
+  discoverTelegramChats: (
+    id: string
+  ) => Promise<{ ok: boolean; chats: Array<{ chatId: string; title: string; type: string }> }>;
+  requestEmailRecipientCode: (payload: { connectionId: string; address: string }) => Promise<{ ok: boolean }>;
+  confirmEmailRecipientCode: (payload: {
+    connectionId: string;
+    address: string;
+    code: string;
+    displayName?: string;
+  }) => Promise<{ ok: boolean; recipient: VerifiedRecipient }>;
+  addTelegramRecipient: (payload: {
+    connectionId: string;
+    chatId: string;
+    displayName?: string;
+  }) => Promise<{ ok: boolean; recipient: VerifiedRecipient }>;
 }
 
 declare global {

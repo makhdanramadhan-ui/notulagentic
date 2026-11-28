@@ -18,7 +18,19 @@ import {
 } from "./supervisor.js";
 import { AppUpdater, type UpdateState } from "./updater.js";
 
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } = electron;
+const {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification,
+  powerSaveBlocker,
+  safeStorage,
+  Tray
+} = electron;
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const desktopDir = path.resolve(currentDir, "..", "..");
@@ -36,9 +48,13 @@ interface StoredRuntimeSecrets {
 type ProviderKeyMap = Record<string, string>;
 
 let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
+let tray: InstanceType<typeof Tray> | null = null;
 let supervisor: RuntimeSupervisor | null = null;
 let updater: AppUpdater | null = null;
 let shuttingDown = false;
+let forceQuit = false;
+let askedTrayOnClose = false;
+let keepInTray = true;
 const activeSseControllers = new Map<string, AbortController>();
 
 function broadcastUpdateState(state: UpdateState): void {
@@ -187,6 +203,140 @@ function createWindow(): void {
   });
 
   void mainWindow.loadFile(path.join(desktopDir, "dist", "renderer", "index.html"));
+
+  mainWindow.on("close", (event) => {
+    if (forceQuit || shuttingDown || process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1") {
+      return;
+    }
+    if (!supervisor?.getEngineConnection()) return;
+    event.preventDefault();
+    void (async () => {
+      try {
+        const res = await engineJson<{ ok: true; routines: Array<{ status: string }> }>("/routines");
+        const activeCount = res.routines.filter((r) => r.status === "active").length;
+        if (activeCount === 0) {
+          forceQuit = true;
+          app.quit();
+          return;
+        }
+        if (!askedTrayOnClose) {
+          askedTrayOnClose = true;
+          const choice = await dialog.showMessageBox(mainWindow!, {
+            type: "question",
+            buttons: ["Tetap di tray", "Keluar (henti sementara)"],
+            defaultId: 0,
+            title: "NotulAgentic",
+            message: "Tetap jalan di latar agar routine berjalan?",
+            detail: `Ada ${activeCount} routine aktif. Menutup ke system tray menjaga jadwal tetap berjalan.`
+          });
+          keepInTray = choice.response === 0;
+        }
+        if (keepInTray) {
+          ensureTray();
+          mainWindow?.hide();
+        } else {
+          forceQuit = true;
+          app.quit();
+        }
+      } catch {
+        forceQuit = true;
+        app.quit();
+      }
+    })();
+  });
+}
+
+function ensureTray(): void {
+  if (tray || process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1") return;
+  const svg =
+    "data:image/svg+xml;base64," +
+    Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" rx="4" fill="#4f46e5"/><text x="4" y="12" font-family="sans-serif" font-size="11" font-weight="bold" fill="#fff">N</text></svg>'
+    ).toString("base64");
+  tray = new Tray(nativeImage.createFromDataURL(svg));
+  tray.setToolTip("NotulAgentic — Penjadwal aktif");
+  tray.on("double-click", () => {
+    mainWindow?.show();
+    mainWindow?.focus();
+  });
+  void refreshTrayMenu();
+}
+
+async function refreshTrayMenu(): Promise<void> {
+  if (!tray) return;
+  let activeCount = 0;
+  let nextLabel = "Tidak ada jadwal aktif";
+  try {
+    if (supervisor?.getEngineConnection()) {
+      const res = await engineJson<{
+        ok: true;
+        routines: Array<{ name: string; status: string; nextRunAt?: string | null }>;
+      }>("/routines");
+      const actives = res.routines.filter((r) => r.status === "active");
+      activeCount = actives.length;
+      const withNext = actives
+        .filter((r) => r.nextRunAt)
+        .sort((a, b) => String(a.nextRunAt).localeCompare(String(b.nextRunAt)))[0];
+      if (withNext?.nextRunAt) {
+        const hhmm = new Date(withNext.nextRunAt).toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        nextLabel = `Berikutnya: ${withNext.name} (${hhmm})`;
+      }
+    }
+  } catch {
+    // ignore while starting
+  }
+
+  const menu = Menu.buildFromTemplate([
+    { label: activeCount > 0 ? `Penjadwal aktif (${activeCount} routine)` : "Penjadwal siaga", enabled: false },
+    { label: nextLabel, enabled: false },
+    { type: "separator" },
+    {
+      label: "Buka NotulAgentic",
+      click: () => {
+        mainWindow?.show();
+        mainWindow?.focus();
+      }
+    },
+    {
+      label: "Jeda semua routine",
+      enabled: activeCount > 0,
+      click: () => {
+        void engineJson("/routines/pause-all", { method: "POST", body: "{}" }).finally(() => {
+          void refreshTrayMenu();
+        });
+      }
+    },
+    { type: "separator" },
+    {
+      label: "Keluar",
+      click: () => {
+        if (activeCount > 0 && mainWindow) {
+          void dialog
+            .showMessageBox(mainWindow, {
+              type: "warning",
+              buttons: ["Batal", "Tetap keluar"],
+              defaultId: 0,
+              title: "Keluar dari NotulAgentic",
+              message: `Ada ${activeCount} routine aktif.`,
+              detail: "Jika aplikasi keluar, routine terjadwal tidak akan berjalan sampai dibuka lagi."
+            })
+            .then((r) => {
+              if (r.response === 1) {
+                forceQuit = true;
+                app.quit();
+              }
+            });
+          return;
+        }
+        forceQuit = true;
+        app.quit();
+      }
+    }
+  ]);
+  tray.setContextMenu(menu);
 }
 
 ipcMain.handle("runtime:status", () => {
@@ -490,6 +640,209 @@ ipcMain.handle("n8n:open-editor", () => {
   });
   void editorWindow.loadURL(n8nUrl);
   return true;
+});
+
+ipcMain.handle("dialog:open-folder", async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ["openDirectory"]
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0] ?? null;
+});
+
+ipcMain.handle("app:login-item-get", () => {
+  return app.getLoginItemSettings().openAtLogin;
+});
+
+ipcMain.handle("app:login-item-set", (_event, enabled: boolean) => {
+  app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+  return app.getLoginItemSettings().openAtLogin;
+});
+
+ipcMain.handle("routines:catalog", async () => {
+  return engineJson("/routines/catalog");
+});
+
+ipcMain.handle("routines:list", async () => {
+  const res = await engineJson<{ ok: true; routines: unknown[] }>("/routines");
+  return res.routines;
+});
+
+ipcMain.handle("routines:get", async (_event, id: string) => {
+  return engineJson(`/routines/${encodeURIComponent(id)}`);
+});
+
+ipcMain.handle("routines:create", async (_event, payload: unknown) => {
+  const res = await engineJson("/routines", { method: "POST", body: JSON.stringify(payload) });
+  void refreshTrayMenu();
+  return res;
+});
+
+ipcMain.handle("routines:update", async (_event, id: string, payload: unknown) => {
+  const res = await engineJson(`/routines/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+  void refreshTrayMenu();
+  return res;
+});
+
+ipcMain.handle("routines:delete", async (_event, id: string) => {
+  await engineJson(`/routines/${encodeURIComponent(id)}`, { method: "DELETE" });
+  void refreshTrayMenu();
+  return true;
+});
+
+ipcMain.handle("routines:validate", async (_event, plan: unknown) => {
+  return engineJson("/routines/validate", { method: "POST", body: JSON.stringify({ plan }) });
+});
+
+ipcMain.handle("routines:builder", async (_event, payload: unknown) => {
+  return engineJson("/routines/builder", { method: "POST", body: JSON.stringify(payload) });
+});
+
+ipcMain.handle("routines:dry-run", async (_event, id: string) => {
+  const blockerId = powerSaveBlocker.start("prevent-app-suspension");
+  try {
+    return await engineJson(`/routines/${encodeURIComponent(id)}/dry-run`, {
+      method: "POST",
+      body: "{}"
+    });
+  } finally {
+    if (powerSaveBlocker.isStarted(blockerId)) powerSaveBlocker.stop(blockerId);
+  }
+});
+
+ipcMain.handle("routines:run-now", async (_event, id: string, payload?: unknown) => {
+  const blockerId = powerSaveBlocker.start("prevent-app-suspension");
+  try {
+    const res = await engineJson<{ ok: true; run: { status: string; error?: string | null; itemsCount: number } }>(
+      `/routines/${encodeURIComponent(id)}/run-now`,
+      { method: "POST", body: JSON.stringify(payload ?? {}) }
+    );
+    if (Notification.isSupported() && res.run.status === "error") {
+      new Notification({
+        title: "NotulAgentic — Routine gagal",
+        body: res.run.error ?? "Terjadi kesalahan saat menjalankan routine."
+      }).show();
+    }
+    return res;
+  } finally {
+    if (powerSaveBlocker.isStarted(blockerId)) powerSaveBlocker.stop(blockerId);
+  }
+});
+
+ipcMain.handle("routines:activate", async (_event, id: string) => {
+  const res = await engineJson(`/routines/${encodeURIComponent(id)}/activate`, {
+    method: "POST",
+    body: "{}"
+  });
+  ensureTray();
+  void refreshTrayMenu();
+  return res;
+});
+
+ipcMain.handle("routines:pause", async (_event, id: string) => {
+  const res = await engineJson(`/routines/${encodeURIComponent(id)}/pause`, {
+    method: "POST",
+    body: "{}"
+  });
+  void refreshTrayMenu();
+  return res;
+});
+
+ipcMain.handle("routines:missed", async () => {
+  const res = await engineJson<{ ok: true; missed: unknown[] }>("/routines/missed");
+  return res.missed;
+});
+
+ipcMain.handle("routines:clear-messages", async (_event, id: string) => {
+  await engineJson(`/routines/${encodeURIComponent(id)}/messages`, { method: "DELETE" });
+  return true;
+});
+
+ipcMain.handle("connections:list", async () => {
+  return engineJson("/connections");
+});
+
+ipcMain.handle(
+  "connections:save",
+  async (
+    _event,
+    payload: { id?: string; kind: string; label: string; config: Record<string, unknown>; secret?: string }
+  ) => {
+    const userDataDir = app.getPath("userData");
+    const saved = await engineJson<{ ok: true; connection: { id: string; config: Record<string, unknown> } }>(
+      "/connections",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          id: payload.id,
+          kind: payload.kind,
+          label: payload.label,
+          config: payload.config
+        })
+      }
+    );
+    if (payload.secret && payload.secret.trim()) {
+      const ref = `conn-${saved.connection.id}`;
+      const keys = loadProviderKeys(userDataDir);
+      keys[ref] = payload.secret.trim();
+      saveProviderKeys(userDataDir, keys);
+      await engineJson("/internal/keys", {
+        method: "POST",
+        body: JSON.stringify({ ref, apiKey: payload.secret.trim() })
+      });
+    }
+    return saved.connection;
+  }
+);
+
+ipcMain.handle("connections:delete", async (_event, id: string) => {
+  const userDataDir = app.getPath("userData");
+  const ref = `conn-${id}`;
+  const keys = loadProviderKeys(userDataDir);
+  if (keys[ref]) {
+    delete keys[ref];
+    saveProviderKeys(userDataDir, keys);
+    await engineJson(`/internal/keys/${encodeURIComponent(ref)}`, { method: "DELETE" }).catch(
+      () => undefined
+    );
+  }
+  await engineJson(`/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return true;
+});
+
+ipcMain.handle("connections:test", async (_event, id: string) => {
+  return engineJson(`/connections/${encodeURIComponent(id)}/test`, { method: "POST", body: "{}" });
+});
+
+ipcMain.handle("connections:telegram-discover", async (_event, id: string) => {
+  return engineJson(`/connections/${encodeURIComponent(id)}/telegram/discover`, {
+    method: "POST",
+    body: "{}"
+  });
+});
+
+ipcMain.handle("recipients:request-email-code", async (_event, payload: unknown) => {
+  return engineJson("/verified-recipients/request-email-code", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+});
+
+ipcMain.handle("recipients:confirm-email-code", async (_event, payload: unknown) => {
+  return engineJson("/verified-recipients/confirm-email-code", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+});
+
+ipcMain.handle("recipients:add-telegram", async (_event, payload: unknown) => {
+  return engineJson("/verified-recipients/telegram", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
 });
 
 ipcMain.handle("updater:state", () => {

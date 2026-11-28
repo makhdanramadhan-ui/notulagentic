@@ -10,6 +10,7 @@ export type Screen =
   | "result"
   | "history"
   | "compare"
+  | "automation"
   | "workflow"
   | "settings";
 

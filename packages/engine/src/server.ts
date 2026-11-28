@@ -14,6 +14,8 @@ import {
 } from "@notulagentic/shared";
 import { exportResultToDocx } from "./export/docx.js";
 import { exportResultToMarkdown } from "./export/markdown.js";
+import { createN8nDeployer } from "./routines/n8nDeployer.js";
+import { registerRoutineRoutes } from "./routines/routes.js";
 import { JobCancelledError, JobCoordinator, JobNotFoundError } from "./jobs/coordinator.js";
 import {
   callChatCompletion,
@@ -27,9 +29,13 @@ import { EngineStore } from "./store/database.js";
 export interface EngineOptions {
   sessionToken: string;
   dbPath?: string;
+  dataDir?: string;
   n8nUrl?: string;
   webhookSecret?: string;
   version?: string;
+  telegramApiBase?: string;
+  n8nOwnerEmail?: string;
+  n8nOwnerPassword?: string;
 }
 
 const ToolJobIdSchema = z.object({
@@ -538,6 +544,27 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
       n8nReply: n8nReply.data,
       roundTripMs: Date.now() - start
     });
+  });
+
+  const { collector } = registerRoutineRoutes(app, {
+    engineStore: store,
+    dataDir: options.dataDir ?? process.env.NA_DATA_DIR ?? process.cwd(),
+    n8nUrl: options.n8nUrl,
+    resolveSecret: (ref) => coordinator.getApiKey(ref),
+    telegramApiBase: options.telegramApiBase,
+    onDeployWorkflow: createN8nDeployer({
+      n8nUrl: options.n8nUrl,
+      ownerEmail: options.n8nOwnerEmail ?? process.env.NA_N8N_OWNER_EMAIL,
+      ownerPassword: options.n8nOwnerPassword ?? process.env.NA_N8N_OWNER_PASSWORD
+    })
+  });
+
+  if (options.dbPath && options.dbPath !== ":memory:") {
+    collector.start(20_000);
+  }
+
+  app.addHook("onClose", async () => {
+    collector.stop();
   });
 
   return app;

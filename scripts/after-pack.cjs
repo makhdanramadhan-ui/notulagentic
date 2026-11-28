@@ -3,7 +3,7 @@ const { chmodSync, cpSync, existsSync, mkdirSync, rmSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
-function copyTree(src, dest, extraExcludeDirs = []) {
+function copyTree(src, dest) {
   if (!existsSync(src)) {
     throw new Error(`afterPack: source directory missing: ${src}`);
   }
@@ -13,7 +13,6 @@ function copyTree(src, dest, extraExcludeDirs = []) {
   mkdirSync(dest, { recursive: true });
 
   if (process.platform === "win32") {
-    const excludeDirs = ["test", "tests", "__tests__", "docs", "examples", "coverage", ...extraExcludeDirs];
     const args = [
       src,
       dest,
@@ -28,11 +27,7 @@ function copyTree(src, dest, extraExcludeDirs = []) {
       "*.map",
       "*.d.ts",
       "*.d.mts",
-      "*.d.cts",
-      "*.md",
-      "*.markdown",
-      "/XD",
-      ...excludeDirs
+      "*.d.cts"
     ];
     const res = spawnSync("robocopy", args, { stdio: "inherit" });
     if (res.status === null || res.status >= 8) {
@@ -41,14 +36,19 @@ function copyTree(src, dest, extraExcludeDirs = []) {
     return;
   }
 
-  const excluded = new Set(["test", "tests", "__tests__", ...extraExcludeDirs]);
   cpSync(src, dest, {
     recursive: true,
     dereference: true,
     filter: (itemPath) => {
       const base = path.basename(itemPath);
-      if (excluded.has(base)) return false;
-      if (base.endsWith(".map") || base.endsWith(".d.ts")) return false;
+      if (
+        base.endsWith(".map") ||
+        base.endsWith(".d.ts") ||
+        base.endsWith(".d.mts") ||
+        base.endsWith(".d.cts")
+      ) {
+        return false;
+      }
       return true;
     }
   });
@@ -71,7 +71,7 @@ module.exports = async function afterPack(context) {
   const n8nDest = path.join(resourcesOut, "n8n");
 
   console.log("afterPack: copying standalone engine (with node_modules)...");
-  copyTree(engineSrc, engineDest, ["src", "scripts"]);
+  copyTree(engineSrc, engineDest);
 
   console.log("afterPack: copying embedded n8n (with node_modules)...");
   copyTree(n8nSrc, n8nDest);
@@ -80,6 +80,7 @@ module.exports = async function afterPack(context) {
   const requiredFiles = [
     path.join(engineDest, "dist", "index.js"),
     path.join(engineDest, "node_modules", "fastify", "package.json"),
+    path.join(engineDest, "node_modules", "fast-csv", "build", "src", "index.js"),
     n8nBinPath
   ];
   for (const filePath of requiredFiles) {
