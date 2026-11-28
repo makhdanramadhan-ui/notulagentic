@@ -26,7 +26,7 @@ Sumber kebenaran: [docs/PRD.md](docs/PRD.md). Keputusan teknis & hasil `[VERIFIK
 | Tanggal | Tugas | Commit | Perintah cek & hasil |
 |---|---|---|---|
 | 2026-11-28 | Kerangka awal repo & README | `7f9fb5a` | Cek kata terlarang README §21.5 -> PASS (exit 0); `gh repo create` + topics -> exit 0 |
-| 2026-11-28 | Spike M0 embedded n8n + Electron + DECISIONS | (commit berikutnya) | `pnpm build` -> exit 0; `pnpm typecheck` -> exit 0; `pnpm lint` -> exit 0; `pnpm test` -> 7 passed (exit 0); `node scripts/verify-m0-spike.mjs` -> exit 0 (`coldStartMs: 24471`, unauth `401`, round-trip `342 ms`, 0 yatim); `node scripts/verify-m0-electron.mjs` -> exit 0 (round-trip `78 ms`, 0 yatim) |
+| 2026-11-28 | Spike M0 embedded n8n + Electron + DECISIONS | `ad872ec` | `pnpm build` -> exit 0; `pnpm typecheck` -> exit 0; `pnpm lint` -> exit 0; `pnpm test` -> 7 passed (exit 0); `node scripts/verify-m0-spike.mjs` -> exit 0 (`coldStartMs: 24471`, unauth `401`, round-trip `342 ms`, 0 yatim); `node scripts/verify-m0-electron.mjs` -> exit 0 (round-trip `78 ms`, 0 yatim) |
 
 ## Risiko & catatan tersisa
 
