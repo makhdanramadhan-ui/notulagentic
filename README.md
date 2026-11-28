@@ -2,7 +2,7 @@
 
 NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsheets, and exported WhatsApp chats into short summaries, decisions, and task lists. You choose how it works: a deterministic mode that runs fully offline and gives the same result every time, or an LLM mode that uses a local model or any OpenAI-compatible provider. Numbers are always computed by code, and every point links back to the page, slide, timestamp, or message it came from.
 
-> Status: Early development — M0 (embedded n8n spike) and M1 (core Engine) verified; M2 (deterministic workflows and core UI) starting next. Not ready for end users.
+> Status: Early development — M0 (embedded n8n spike), M1 (core Engine), and M2 (deterministic workflows and core UI) verified on Windows. M3 (LLM integration) starting next.
 
 ## Why
 
@@ -13,7 +13,14 @@ NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsh
 
 ## Features
 
-No end-user features have shipped yet. The repository is currently in M0 (repository setup and embedded n8n spike). Planned capabilities are tracked in the [Roadmap](#roadmap) and specified in [docs/PRD.md](docs/PRD.md).
+Currently shipped in deterministic mode (without an LLM). LLM mode and meeting transcription are tracked in the [Roadmap](#roadmap).
+
+| Input type | Without an LLM (shipped) | With an LLM (planned M3–M4) |
+|---|---|---|
+| Documents (PDF, DOCX, PPTX, TXT, MD) | Headings/slide outline, deterministic TextRank extractive summary, keywords, entities (dates, deadlines, currency, percent, email, phone), candidate tasks and decisions with page/slide citations | Abstractive summary, decisions, tasks, open questions with citations |
+| Data (XLSX, CSV) | Per-sheet and per-column statistics (sum, mean, median, min, max, std, Q1/Q3, IQR outliers), duplicate row counts, daily/monthly trends, interactive trend charts | Narrative explanation grounded in computed metrics |
+| WhatsApp chats (`.txt` / `.zip`) | Message counts per author, busiest hour/day, shared links and files, `@mentions`, unanswered questions (120 min window), candidate tasks and decisions | Topic/day summary, decisions, and tasks with message citations |
+| Export | DOCX, Markdown, and clipboard copy | Same |
 
 ## How it works
 
@@ -129,7 +136,7 @@ Evaluation datasets (`docs-20`, `data-10`, `meetings-10`, `chats-10`) and benchm
 
 - [x] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown (verified on Windows; macOS pending CI).
 - [x] **M1 — Core Engine**: parsers (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, WhatsApp), deterministic TextRank, entity detection, data statistics, SQLite store, job API with SSE.
-- [ ] **M2 — Deterministic workflows and core UI**: 4 deterministic n8n workflows, design system, core desktop screens, Playwright E2E and axe accessibility checks.
+- [x] **M2 — Deterministic workflows and core UI**: 4 deterministic n8n workflows, Glassmorphism + Neumorphism design system, core desktop screens, DOCX/Markdown export, real-n8n E2E and axe accessibility checks (0 serious/critical violations).
 - [ ] **M3 — LLM integration**: OpenAI-compatible client, provider presets, `safeStorage` key handling, prompts, schema/citation/number validation, map-reduce, onboarding wizard and settings.
 - [ ] **M4 — Meeting transcription**: bundled `ffmpeg` and `whisper.cpp`, checksum-verified model download, provider transcription, meeting workflow.
 - [ ] **M5 — Evaluation and polish**: benchmark suites, `pnpm eval`, README comparison table, hardware-based local model recommendations, Compare and Workflow screens.

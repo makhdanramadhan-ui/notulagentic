@@ -1,144 +1,218 @@
-import { useEffect, useState } from "react";
-import type { RuntimeStatus, SpikeHelloResponse } from "@notulagentic/shared";
-
-const INITIAL_STATUS: RuntimeStatus = {
-  engine: "pending",
-  n8n: "pending",
-  workflow: "pending"
-};
+import { useEffect } from "react";
+import { History, Home, Moon, Sliders, Sun, Workflow } from "lucide-react";
+import { TRANSLATIONS } from "./i18n/translations";
+import { useUiStore, type Screen } from "./store/uiStore";
+import {
+  AuroraBackground,
+  GlassPanel,
+  NeuButton,
+  NeuSegmented,
+  NeuToggle,
+  ToastStack
+} from "./components/ui/Primitives";
+import { HistoryScreen } from "./screens/HistoryScreen";
+import { HomeScreen } from "./screens/HomeScreen";
+import { ProcessingScreen } from "./screens/ProcessingScreen";
+import { ReadyScreen } from "./screens/ReadyScreen";
+import { ResultScreen } from "./screens/ResultScreen";
+import { SourcePanel } from "./screens/SourcePanel";
+import { SplashScreen } from "./screens/SplashScreen";
 
 export function App() {
-  const [status, setStatus] = useState<RuntimeStatus>(INITIAL_STATUS);
-  const [message, setMessage] = useState("Halo dari UI NotulAgentic");
-  const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState<SpikeHelloResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    lang,
+    theme,
+    reducedTransparency,
+    reducedMotion,
+    screen,
+    runtime,
+    toasts,
+    setLang,
+    setTheme,
+    setReducedTransparency,
+    setReducedMotion,
+    setScreen,
+    setRuntime,
+    dismissToast
+  } = useUiStore();
+  const t = TRANSLATIONS[lang];
 
   useEffect(() => {
-    void window.notulagentic.getStatus().then(setStatus);
-    return window.notulagentic.onStatus(setStatus);
-  }, []);
+    void window.notulagentic.getStatus().then(setRuntime);
+    return window.notulagentic.onStatus(setRuntime);
+  }, [setRuntime]);
 
-  const ready =
-    status.engine === "ready" && status.workflow === "ready" && status.n8n === "ready";
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
+    root.setAttribute("data-reduced-transparency", String(reducedTransparency));
+    root.setAttribute("data-reduced-motion", String(reducedMotion));
+  }, [theme, reducedTransparency, reducedMotion]);
 
-  async function handleTest() {
-    setBusy(true);
-    setError(null);
-    setReply(null);
-    try {
-      const res = await window.notulagentic.runHelloSpike(message);
-      setReply(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+  const isReady =
+    runtime.engine === "ready" && runtime.workflow === "ready" && runtime.n8n === "ready";
+
+  if (!isReady) {
+    return (
+      <>
+        <AuroraBackground />
+        <SplashScreen status={runtime} />
+      </>
+    );
   }
 
+  const navItems: Array<{ id: Screen; label: string; icon: typeof Home }> = [
+    { id: "home", label: t.navHome, icon: Home },
+    { id: "history", label: t.navHistory, icon: History },
+    { id: "workflow", label: t.navWorkflow, icon: Workflow },
+    { id: "settings", label: t.navSettings, icon: Sliders }
+  ];
+
   return (
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        padding: 32,
-        maxWidth: 760,
-        margin: "0 auto",
-        color: "#0F172A",
-        background: "#E9EEF6",
-        minHeight: "100vh",
-        boxSizing: "border-box"
-      }}
-    >
-      <h1 style={{ marginTop: 0 }}>NotulAgentic — M0 Spike</h1>
-      <p>Verifikasi runtime lokal: Electron + Node 24 bawaan + Engine + embedded n8n.</p>
+    <div className="relative min-h-screen flex flex-col">
+      <AuroraBackground />
 
-      <section
-        style={{
-          background: "rgba(255,255,255,0.75)",
-          borderRadius: 16,
-          padding: 20,
-          marginBottom: 20
-        }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: 16 }}>Status Komponen</h2>
-        <ul>
-          <li>
-            Engine: <strong>{status.engine}</strong>{" "}
-            {status.engineUrl ? `(${status.engineUrl}, PID ${status.enginePid ?? "-"})` : ""}
-          </li>
-          <li>
-            Workflow (<code>na-hello-v1</code>): <strong>{status.workflow}</strong>
-          </li>
-          <li>
-            n8n: <strong>{status.n8n}</strong>{" "}
-            {status.n8nUrl ? `(${status.n8nUrl}, PID ${status.n8nPid ?? "-"})` : ""}
-          </li>
-        </ul>
-        {status.error ? (
-          <div style={{ color: "#DC2626", marginTop: 12 }}>
-            <p>{status.error}</p>
-            <button type="button" onClick={() => void window.notulagentic.retryStartup()}>
-              Coba lagi
-            </button>
+      <div className="relative z-10 flex-1 flex gap-4 p-4 max-w-[1600px] w-full mx-auto">
+        <nav
+          aria-label="Navigasi utama"
+          className="w-[228px] shrink-0 hidden md:flex flex-col justify-between glass-panel p-4"
+        >
+          <div className="flex flex-col gap-2">
+            <div className="px-3 py-2 text-[18px] font-bold tracking-tight">{t.appName}</div>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = screen === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setScreen(item.id)}
+                  className="min-h-[40px] px-3 py-2 rounded-[12px] flex items-center gap-3 text-[14px] font-medium border cursor-pointer transition-transform"
+                  style={
+                    active
+                      ? {
+                          background: "var(--accent)",
+                          color: "var(--accent-text)",
+                          borderColor: "transparent",
+                          boxShadow: "var(--neu-raised-sm)"
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--text)",
+                          borderColor: "transparent"
+                        }
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
-        ) : null}
-      </section>
 
-      <section
-        style={{
-          background: "rgba(255,255,255,0.75)",
-          borderRadius: 16,
-          padding: 20
-        }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: 16 }}>Uji Webhook Round-Trip</h2>
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <input
-            type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            style={{ flex: 1, padding: "8px 12px", borderRadius: 10, border: "1px solid #CBD5E1" }}
-          />
-          <button
-            type="button"
-            disabled={!ready || busy}
-            onClick={() => void handleTest()}
-            style={{
-              padding: "8px 16px",
-              borderRadius: 10,
-              border: "none",
-              background: ready ? "#4F46E5" : "#94A3B8",
-              color: "#FFFFFF",
-              cursor: ready ? "pointer" : "not-allowed"
-            }}
+          <div
+            className="p-3 rounded-[14px] border text-[12px]"
+            style={{ background: "var(--bg)", borderColor: "var(--border)" }}
           >
-            {busy ? "Mengirim..." : "Panggil Workflow"}
-          </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => void window.notulagentic.openN8nEditor()}
-            style={{ padding: "8px 14px", borderRadius: 10, border: "1px solid #CBD5E1" }}
-          >
-            Buka Editor n8n
-          </button>
+            <div className="font-semibold">{t.modeDeterministic}</div>
+            <div style={{ color: "var(--text-3)" }}>Engine & n8n aktif</div>
+          </div>
+        </nav>
+
+        <div className="flex-1 min-w-0 flex flex-col gap-4">
+          <header className="glass-panel px-5 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-semibold text-[15px]">
+              <span className="md:hidden">{t.appName} · </span>
+              <span>
+                {navItems.find((n) => n.id === screen)?.label ?? t.appName}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <NeuButton
+                aria-label={theme === "light" ? t.themeDark : t.themeLight}
+                onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              >
+                {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                <span className="hidden sm:inline">
+                  {theme === "light" ? t.themeDark : t.themeLight}
+                </span>
+              </NeuButton>
+            </div>
+          </header>
+
+          <div className="flex-1 flex flex-col xl:flex-row gap-4 min-w-0">
+            <main className="flex-1 min-w-0 glass-panel p-6">
+              {screen === "home" ? <HomeScreen /> : null}
+              {screen === "ready" ? <ReadyScreen /> : null}
+              {screen === "processing" ? <ProcessingScreen /> : null}
+              {screen === "result" ? <ResultScreen /> : null}
+              {screen === "history" ? <HistoryScreen /> : null}
+              {screen === "workflow" ? (
+                <div className="flex flex-col gap-4">
+                  <h1 className="text-[22px] font-bold m-0">{t.navWorkflow}</h1>
+                  <p className="text-[14px] m-0" style={{ color: "var(--text-2)" }}>
+                    Workflow bawaan berjalan di n8n lokal ({runtime.n8nUrl}).
+                  </p>
+                  <ul className="list-none p-0 m-0 flex flex-col gap-2 text-[14px]">
+                    {["na-document-v1", "na-data-v1", "na-chat-v1", "na-error-v1"].map((wf) => (
+                      <li
+                        key={wf}
+                        className="px-4 py-3 rounded-[14px] border flex items-center justify-between"
+                        style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+                      >
+                        <span className="font-mono-num">{wf}</span>
+                        <span className="text-[12px] font-medium text-emerald-600">Aktif</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div>
+                    <NeuButton
+                      variant="primary"
+                      onClick={() => void window.notulagentic.openN8nEditor()}
+                    >
+                      {t.openN8nEditor}
+                    </NeuButton>
+                  </div>
+                </div>
+              ) : null}
+              {screen === "settings" ? (
+                <div className="flex flex-col gap-5 max-w-lg">
+                  <h1 className="text-[22px] font-bold m-0">{t.navSettings}</h1>
+                  <GlassPanel className="p-5 flex flex-col gap-4">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{t.language}</span>
+                      <NeuSegmented
+                        ariaLabel={t.language}
+                        value={lang}
+                        onChange={setLang}
+                        options={[
+                          { value: "id", label: "Indonesia" },
+                          { value: "en", label: "English" }
+                        ]}
+                      />
+                    </div>
+                    <NeuToggle
+                      label={t.reducedTransparency}
+                      checked={reducedTransparency}
+                      onChange={setReducedTransparency}
+                    />
+                    <NeuToggle
+                      label={t.reducedMotion}
+                      checked={reducedMotion}
+                      onChange={setReducedMotion}
+                    />
+                  </GlassPanel>
+                </div>
+              ) : null}
+            </main>
+
+            {screen === "result" ? <SourcePanel /> : null}
+          </div>
         </div>
+      </div>
 
-        {error ? <pre style={{ color: "#DC2626", whiteSpace: "pre-wrap" }}>{error}</pre> : null}
-        {reply ? (
-          <pre
-            style={{
-              background: "#0F172A",
-              color: "#F1F5F9",
-              padding: 14,
-              borderRadius: 10,
-              overflowX: "auto"
-            }}
-          >
-            {JSON.stringify(reply, null, 2)}
-          </pre>
-        ) : null}
-      </section>
-    </main>
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+    </div>
   );
 }

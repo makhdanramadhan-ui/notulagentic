@@ -12,7 +12,10 @@ import {
   ToolHelloRequestSchema,
   ToolHelloResponseSchema
 } from "@notulagentic/shared";
+import { exportResultToDocx } from "./export/docx.js";
+import { exportResultToMarkdown } from "./export/markdown.js";
 import { JobCancelledError, JobCoordinator, JobNotFoundError } from "./jobs/coordinator.js";
+import { detectFile } from "./parsers/detect.js";
 import { EngineStore } from "./store/database.js";
 
 export interface EngineOptions {
@@ -71,6 +74,70 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
       pid: process.pid,
       uptimeSec: Number(((Date.now() - startedAt) / 1000).toFixed(2))
     });
+  });
+
+  app.post("/files/detect", async (request, reply) => {
+    const body = request.body as { filePath?: string; inputType?: string };
+    if (!body?.filePath) {
+      return reply.code(400).send({ ok: false, error: "filePath is required" });
+    }
+    try {
+      const hint = InputTypeSchema.safeParse(body.inputType).data;
+      const detected = detectFile(body.filePath, hint);
+      return { ok: true, detected };
+    } catch (err) {
+      return reply.code(400).send({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  });
+
+  app.get("/jobs/:id/export", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const q = request.query as { format?: string };
+    const job = store.getJob(id);
+    const result = store.getResult(id);
+    if (!job || !result) {
+      return reply.code(404).send({ ok: false, error: "result_not_found" });
+    }
+    if (q.format === "docx") {
+      const buf = await exportResultToDocx(job, result);
+      return reply
+        .header(
+          "content-type",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        .header("content-disposition", `attachment; filename="${job.fileName}.docx"`)
+        .send(buf);
+    }
+    const md = exportResultToMarkdown(job, result);
+    return reply.header("content-type", "text/markdown; charset=utf-8").send(md);
+  });
+
+  app.patch("/jobs/:id/tasks/:taskId", async (request, reply) => {
+    const { id, taskId } = request.params as { id: string; taskId: string };
+    const result = store.getResult(id);
+    if (!result || !result.tasks) {
+      return reply.code(404).send({ ok: false, error: "result_not_found" });
+    }
+    const patch = request.body as {
+      what?: string;
+      who?: string;
+      due?: string;
+      done?: boolean;
+    };
+    const task = result.tasks.find((t) => t.id === taskId);
+    if (!task) {
+      return reply.code(404).send({ ok: false, error: "task_not_found" });
+    }
+    if (typeof patch.what === "string" && patch.what.trim()) task.what = patch.what.trim();
+    if (typeof patch.who === "string") task.who = patch.who.trim() || undefined;
+    if (typeof patch.due === "string") task.due = patch.due.trim() || undefined;
+    if (typeof patch.done === "boolean") task.done = patch.done;
+
+    store.saveResult(result);
+    return { ok: true, task };
   });
 
   app.post("/jobs", async (request, reply) => {

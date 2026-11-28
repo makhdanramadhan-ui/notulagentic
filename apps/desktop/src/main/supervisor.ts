@@ -10,9 +10,19 @@ export interface SupervisorPaths {
   nodeBin: string;
   engineEntry: string;
   n8nBin: string;
-  workflowFile: string;
+  workflowsDir: string;
   n8nUserFolder: string;
+  dataDir: string;
 }
+
+const PUBLISH_WORKFLOW_IDS = [
+  "na-hello-v1",
+  "na-document-v1",
+  "na-data-v1",
+  "na-chat-v1"
+] as const;
+
+const WORKFLOW_BUNDLE_VERSION = "m2-v1";
 
 export interface OwnerCredentials {
   email: string;
@@ -135,6 +145,11 @@ export class RuntimeSupervisor {
     return { ...this.status };
   }
 
+  getEngineConnection(): { url: string; token: string } | null {
+    if (!this.status.engineUrl) return null;
+    return { url: this.status.engineUrl, token: this.sessionToken };
+  }
+
   private emitStatus(patch: Partial<RuntimeStatus>): void {
     this.status = { ...this.status, ...patch };
     this.options.onStatus?.(this.getStatus());
@@ -201,13 +216,15 @@ export class RuntimeSupervisor {
   }
 
   async start(): Promise<RuntimeStatus> {
-    const { nodeBin, engineEntry, n8nBin, workflowFile, n8nUserFolder } = this.options.paths;
+    const { nodeBin, engineEntry, n8nBin, workflowsDir, n8nUserFolder, dataDir } =
+      this.options.paths;
     if (!existsSync(nodeBin)) throw new Error(`Bundled Node.js not found: ${nodeBin}`);
     if (!existsSync(engineEntry)) throw new Error(`Engine entry not found: ${engineEntry}`);
     if (!existsSync(n8nBin)) throw new Error(`Embedded n8n not found: ${n8nBin}`);
-    if (!existsSync(workflowFile)) throw new Error(`Workflow file not found: ${workflowFile}`);
+    if (!existsSync(workflowsDir)) throw new Error(`Workflows dir not found: ${workflowsDir}`);
 
     mkdirSync(n8nUserFolder, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
 
     const enginePort = await findFreePort("127.0.0.1");
     const n8nPort = await findFreePort("127.0.0.1");
@@ -231,7 +248,8 @@ export class RuntimeSupervisor {
           NA_ENGINE_PORT: String(enginePort),
           NA_SESSION_TOKEN: this.sessionToken,
           NA_N8N_URL: n8nUrl,
-          NA_WEBHOOK_SECRET: this.webhookSecret
+          NA_WEBHOOK_SECRET: this.webhookSecret,
+          NA_DATA_DIR: dataDir
         },
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"]
@@ -249,14 +267,15 @@ export class RuntimeSupervisor {
       const n8nEnv = this.buildN8nEnv(engineUrl, n8nPort, brokerPort);
       this.emitStatus({ workflow: "starting" });
       const markerPath = path.join(n8nUserFolder, ".na-workflows-version");
-      const currentMarker = "na-hello-v1";
       const installedMarker = existsSync(markerPath)
         ? readFileSync(markerPath, "utf8").trim()
         : "";
-      if (installedMarker !== currentMarker) {
-        await this.runN8nCli(["import:workflow", `--input=${workflowFile}`], n8nEnv);
-        await this.runN8nCli(["publish:workflow", "--id=na-hello-v1"], n8nEnv);
-        writeFileSync(markerPath, currentMarker, "utf8");
+      if (installedMarker !== WORKFLOW_BUNDLE_VERSION) {
+        await this.runN8nCli(["import:workflow", "--separate", `--input=${workflowsDir}`], n8nEnv);
+        for (const id of PUBLISH_WORKFLOW_IDS) {
+          await this.runN8nCli(["publish:workflow", `--id=${id}`], n8nEnv);
+        }
+        writeFileSync(markerPath, WORKFLOW_BUNDLE_VERSION, "utf8");
       }
       this.emitStatus({ workflow: "ready" });
 
@@ -275,6 +294,7 @@ export class RuntimeSupervisor {
 
       await waitForHttpOk(`${n8nUrl}/healthz/readiness`, 90_000);
       await waitForWebhookRegistered(`${n8nUrl}/webhook/na/hello`, 30_000);
+      await waitForWebhookRegistered(`${n8nUrl}/webhook/na/document`, 30_000);
       if (this.options.ownerCredentials) {
         await this.ensureOwnerSetup(n8nUrl, this.options.ownerCredentials);
       }
@@ -361,7 +381,8 @@ export function resolveDevSupervisorPaths(repoRoot: string, userDataDir: string)
     nodeBin: path.join(repoRoot, "resources", "bin", platformArch, nodeFile),
     engineEntry: path.join(repoRoot, "packages", "engine", "dist", "index.js"),
     n8nBin: path.join(repoRoot, "resources", "n8n", "node_modules", "n8n", "bin", "n8n"),
-    workflowFile: path.join(repoRoot, "workflows", "na-hello-v1.json"),
-    n8nUserFolder: path.join(userDataDir, "n8n")
+    workflowsDir: path.join(repoRoot, "workflows"),
+    n8nUserFolder: path.join(userDataDir, "n8n"),
+    dataDir: path.join(userDataDir, "data")
   };
 }
