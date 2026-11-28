@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# Electron & packaging
+apps/desktop/dist/
+apps/desktop/out/
+apps/desktop/release/
+resources/bin/
+resources/n8n/
+
+# Runtime data & logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+*.db
+*.db-shm
+*.db-wal
+.n8n/
+tmp/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
