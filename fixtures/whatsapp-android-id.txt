@@ -1,0 +1,7 @@
+10/03/26, 09.00 - Pesan dan panggilan terenkripsi secara end-to-end.
+10/03/26, 09.05 - Sari: Halo tim, tolong @rina kirim rekap_q1.xlsx paling lambat besok ya.
+10/03/26, 09.06 - Rina: Siap Bu Sari, saya kirim hari ini.
+Ini tautan draftnya https://docs.example.com/q1
+10/03/26, 09.10 - Dimas: Sepakat kita pakai template baru mulai minggu depan.
+10/03/26, 09.15 - Andi: Apakah server backup sudah dites?
+10/03/26, 14.30 - Sari: Terima kasih semua.

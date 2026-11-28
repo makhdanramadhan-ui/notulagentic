@@ -2,7 +2,7 @@
 
 NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsheets, and exported WhatsApp chats into short summaries, decisions, and task lists. You choose how it works: a deterministic mode that runs fully offline and gives the same result every time, or an LLM mode that uses a local model or any OpenAI-compatible provider. Numbers are always computed by code, and every point links back to the page, slide, timestamp, or message it came from.
 
-> Status: Early development — M0 (embedded n8n spike) verified on Windows; M1 (core Engine) starting next. Not ready for end users.
+> Status: Early development — M0 (embedded n8n spike) and M1 (core Engine) verified; M2 (deterministic workflows and core UI) starting next. Not ready for end users.
 
 ## Why
 
@@ -128,7 +128,7 @@ Evaluation datasets (`docs-20`, `data-10`, `meetings-10`, `chats-10`) and benchm
 ## Roadmap
 
 - [x] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown (verified on Windows; macOS pending CI).
-- [ ] **M1 — Core Engine**: parsers (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, WhatsApp), deterministic TextRank, entity detection, data statistics, SQLite store, job API with SSE.
+- [x] **M1 — Core Engine**: parsers (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, WhatsApp), deterministic TextRank, entity detection, data statistics, SQLite store, job API with SSE.
 - [ ] **M2 — Deterministic workflows and core UI**: 4 deterministic n8n workflows, design system, core desktop screens, Playwright E2E and axe accessibility checks.
 - [ ] **M3 — LLM integration**: OpenAI-compatible client, provider presets, `safeStorage` key handling, prompts, schema/citation/number validation, map-reduce, onboarding wizard and settings.
 - [ ] **M4 — Meeting transcription**: bundled `ffmpeg` and `whisper.cpp`, checksum-verified model download, provider transcription, meeting workflow.

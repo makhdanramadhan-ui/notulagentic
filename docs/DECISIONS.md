@@ -52,3 +52,13 @@ Dibuktikan pada `n8n@2.49.8` menggunakan Node.js 24.15.0 bawaan (`resources/bin/
 ### 7. Versi Electron di pengembangan lokal
 
 - PRD §7.4 menyebut Electron v45 sebagai acuan saat dokumen ditulis. Untuk pengembangan lokal di mesin pemilik, `apps/desktop` memakai `electron@44.9.3` karena arsip Windows x64 (`151.2 MB`) sudah tersedia di cache lokal (`%LOCALAPPDATA%\electron\Cache`) dan koneksi ke GitHub Releases saat setup terbatas ~92 KB/s. Versi dapat dinaikkan ke 45.x saat build rilis CI di M6.
+
+---
+
+## M1 — Engine Dasar
+
+### 8. SQLite bawaan Node 24 (`node:sqlite` `DatabaseSync`) menggantikan `better-sqlite3`
+
+- PRD §7.4 mencantumkan `better-sqlite3`, namun `better-sqlite3@11.10.0` tidak menyediakan prebuilt binary untuk Node 24.15.0 di Windows x64 dan memerlukan Visual Studio C++ Build Tools untuk `node-gyp`.
+- Karena Engine berjalan di atas Node.js 24 LTS bawaan yang sudah menyertakan modul `node:sqlite` (`DatabaseSync`) dengan API sinkron yang setara tanpa kompilasi native, `packages/engine/src/store/database.ts` memakai `node:sqlite`.
+- Manfaat: 0 kompilasi native/ABI lintas OS (Windows/macOS/Linux), instalasi cepat, tetap SQLite3 penuh dengan WAL mode dan foreign keys.

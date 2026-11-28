@@ -1,19 +1,36 @@
 import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
+  CreateJobRequestSchema,
   EngineHealthSchema,
+  InputTypeSchema,
+  JobStatusSchema,
+  ProviderProfileSchema,
   SpikeHelloRequestSchema,
   SpikeHelloResponseSchema,
   ToolHelloRequestSchema,
   ToolHelloResponseSchema
 } from "@notulagentic/shared";
+import { JobCancelledError, JobCoordinator, JobNotFoundError } from "./jobs/coordinator.js";
+import { EngineStore } from "./store/database.js";
 
 export interface EngineOptions {
   sessionToken: string;
+  dbPath?: string;
   n8nUrl?: string;
   webhookSecret?: string;
   version?: string;
 }
+
+const ToolJobIdSchema = z.object({
+  jobId: z.string().min(1)
+});
+
+const ToolFailSchema = z.object({
+  jobId: z.string().min(1),
+  error: z.string().min(1)
+});
 
 function safeTokenMatch(actual: string | undefined, expected: string): boolean {
   if (!actual) return false;
@@ -26,10 +43,17 @@ function safeTokenMatch(actual: string | undefined, expected: string): boolean {
 export function createEngineServer(options: EngineOptions): FastifyInstance {
   const version = options.version ?? "0.1.0";
   const startedAt = Date.now();
+  const store = new EngineStore(options.dbPath ?? ":memory:");
+  const coordinator = new JobCoordinator(store);
   const app = Fastify({ logger: false });
 
+  app.addHook("onClose", async () => {
+    store.close();
+  });
+
   app.addHook("onRequest", async (request, reply) => {
-    if (request.url === "/health" && request.method === "GET") {
+    const urlPath = request.url.split("?")[0];
+    if (urlPath === "/health" && request.method === "GET") {
       return;
     }
     const header = request.headers["x-na-token"];
@@ -47,6 +71,237 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
       pid: process.pid,
       uptimeSec: Number(((Date.now() - startedAt) / 1000).toFixed(2))
     });
+  });
+
+  app.post("/jobs", async (request, reply) => {
+    const parsed = CreateJobRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload", issues: parsed.error.issues });
+    }
+
+    let job;
+    try {
+      job = coordinator.createJob(parsed.data);
+    } catch (err) {
+      return reply.code(400).send({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+
+    const useN8n = Boolean(options.n8nUrl && options.webhookSecret && !parsed.data.runDirect);
+    if (useN8n) {
+      const webhookUrl = `${options.n8nUrl!.replace(/\/$/, "")}/webhook/na/${job.inputType}`;
+      void fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-na-secret": options.webhookSecret!
+        },
+        body: JSON.stringify({ jobId: job.id, mode: job.mode })
+      }).catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        coordinator.stepFail(job.id, `Gagal menghubungi workflow n8n: ${msg}`);
+      });
+    } else if (parsed.data.runDirect) {
+      void coordinator.runDeterministicDirect(job.id).catch(() => {
+        // Error already persisted and emitted by coordinator.
+      });
+    }
+
+    return reply.code(201).send({ ok: true, job });
+  });
+
+  app.get("/jobs", async (request) => {
+    const q = request.query as Record<string, string | undefined>;
+    const inputType = InputTypeSchema.safeParse(q.inputType).data;
+    const status = JobStatusSchema.safeParse(q.status).data;
+    const modeKind = q.mode === "deterministic" || q.mode === "llm" ? q.mode : undefined;
+    const jobs = store.listJobs({
+      search: q.search,
+      inputType,
+      status,
+      modeKind
+    });
+    return { ok: true, jobs };
+  });
+
+  app.get("/jobs/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const job = store.getJob(id);
+    if (!job) {
+      return reply.code(404).send({ ok: false, error: "job_not_found" });
+    }
+    const result = store.getResult(id);
+    return { ok: true, job, result };
+  });
+
+  app.delete("/jobs/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = store.deleteJob(id);
+    if (!deleted) {
+      return reply.code(404).send({ ok: false, error: "job_not_found" });
+    }
+    return { ok: true };
+  });
+
+  app.delete("/jobs", async () => {
+    const deletedCount = store.deleteAllJobs();
+    return { ok: true, deletedCount };
+  });
+
+  app.post("/jobs/:id/cancel", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    try {
+      const job = coordinator.cancelJob(id);
+      return { ok: true, job };
+    } catch (err) {
+      if (err instanceof JobNotFoundError) {
+        return reply.code(404).send({ ok: false, error: "job_not_found" });
+      }
+      throw err;
+    }
+  });
+
+  app.get("/jobs/:id/events", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const job = store.getJob(id);
+    if (!job) {
+      return reply.code(404).send({ ok: false, error: "job_not_found" });
+    }
+
+    reply.raw.writeHead(200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      connection: "keep-alive"
+    });
+
+    const writeEvent = (payload: unknown) => {
+      reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    writeEvent({
+      jobId: job.id,
+      status: job.status,
+      stage: job.stage,
+      message: job.message ?? "",
+      timestamp: new Date().toISOString()
+    });
+
+    if (job.status === "completed" || job.status === "failed" || job.status === "cancelled") {
+      reply.raw.end();
+      return reply;
+    }
+
+    const unsubscribe = coordinator.subscribe(id, (ev) => {
+      writeEvent(ev);
+      if (ev.status === "completed" || ev.status === "failed" || ev.status === "cancelled") {
+        unsubscribe();
+        reply.raw.end();
+      }
+    });
+
+    request.raw.on("close", () => {
+      unsubscribe();
+    });
+
+    return reply;
+  });
+
+  const handleToolError = (err: unknown, reply: import("fastify").FastifyReply) => {
+    if (err instanceof JobCancelledError) {
+      return reply.code(409).send({ ok: false, error: "job_cancelled" });
+    }
+    if (err instanceof JobNotFoundError) {
+      return reply.code(404).send({ ok: false, error: "job_not_found" });
+    }
+    return reply.code(500).send({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err)
+    });
+  };
+
+  app.post("/tools/parse", async (request, reply) => {
+    const parsed = ToolJobIdSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload" });
+    }
+    try {
+      const data = await coordinator.stepParse(parsed.data.jobId);
+      return { ok: true, ...data };
+    } catch (err) {
+      return handleToolError(err, reply);
+    }
+  });
+
+  app.post("/tools/analyze", async (request, reply) => {
+    const parsed = ToolJobIdSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload" });
+    }
+    try {
+      return await coordinator.stepAnalyze(parsed.data.jobId);
+    } catch (err) {
+      return handleToolError(err, reply);
+    }
+  });
+
+  app.post("/tools/finalize", async (request, reply) => {
+    const parsed = ToolJobIdSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload" });
+    }
+    try {
+      const result = await coordinator.stepFinalize(parsed.data.jobId);
+      return { ok: true, result };
+    } catch (err) {
+      return handleToolError(err, reply);
+    }
+  });
+
+  app.post("/tools/fail", async (request, reply) => {
+    const parsed = ToolFailSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload" });
+    }
+    try {
+      const job = coordinator.stepFail(parsed.data.jobId, parsed.data.error);
+      return { ok: true, job };
+    } catch (err) {
+      return handleToolError(err, reply);
+    }
+  });
+
+  app.get("/providers", async () => {
+    return { ok: true, providers: store.listProviders() };
+  });
+
+  app.post("/providers", async (request, reply) => {
+    const parsed = ProviderProfileSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload", issues: parsed.error.issues });
+    }
+    const profile = store.upsertProvider(parsed.data);
+    return { ok: true, provider: profile };
+  });
+
+  app.delete("/providers/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = store.deleteProvider(id);
+    if (!deleted) return reply.code(404).send({ ok: false, error: "provider_not_found" });
+    return { ok: true };
+  });
+
+  app.get("/settings/:key", async (request) => {
+    const { key } = request.params as { key: string };
+    return { ok: true, key, value: store.getSetting(key) };
+  });
+
+  app.put("/settings/:key", async (request) => {
+    const { key } = request.params as { key: string };
+    const body = request.body as { value?: unknown };
+    store.setSetting(key, body?.value ?? null);
+    return { ok: true, key, value: body?.value ?? null };
   });
 
   app.post("/tools/hello", async (request, reply) => {
