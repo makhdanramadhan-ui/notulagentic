@@ -37,6 +37,7 @@ mac:
     - target: dmg
       arch: [arm64, x64]
 linux:
+  executableName: notulagentic
   category: Utility
   artifactName: NotulAgentic.AppImage
   target:
