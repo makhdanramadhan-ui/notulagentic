@@ -22,7 +22,7 @@ const PUBLISH_WORKFLOW_IDS = [
   "na-chat-v1"
 ] as const;
 
-const WORKFLOW_BUNDLE_VERSION = "m2-v1";
+const WORKFLOW_BUNDLE_VERSION = "m3-v1";
 
 export interface OwnerCredentials {
   email: string;

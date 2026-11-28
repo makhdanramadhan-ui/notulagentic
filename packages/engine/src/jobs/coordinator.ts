@@ -11,6 +11,7 @@ import type {
   Result
 } from "@notulagentic/shared";
 import { buildDeterministicResult } from "../analyze/index.js";
+import { enrichResultWithLlm } from "../llm/pipeline.js";
 import { detectFile, parseFile, type ParsedInput } from "../parsers/index.js";
 import type { EngineStore } from "../store/database.js";
 
@@ -38,10 +39,23 @@ export class JobCoordinator {
   private readonly store: EngineStore;
   private readonly events = new EventEmitter();
   private readonly runtime = new Map<string, JobRuntimeState>();
+  private readonly apiKeys = new Map<string, string>();
 
   constructor(store: EngineStore) {
     this.store = store;
     this.events.setMaxListeners(100);
+  }
+
+  setApiKey(ref: string, apiKey: string): void {
+    this.apiKeys.set(ref, apiKey);
+  }
+
+  deleteApiKey(ref: string): void {
+    this.apiKeys.delete(ref);
+  }
+
+  getApiKey(ref?: string): string | undefined {
+    return ref ? this.apiKeys.get(ref) : undefined;
   }
 
   private emit(jobId: string, status: JobStatus, stage: JobStage, message: string, progress?: number): void {
@@ -171,6 +185,58 @@ export class JobCoordinator {
     this.assertNotCancelled(jobId);
     this.runtime.get(jobId)!.draftResult = draft;
     return { ok: true };
+  }
+
+  async stepLlm(jobId: string): Promise<{ ok: true }> {
+    const job = this.assertNotCancelled(jobId);
+    if (job.mode.kind !== "llm") {
+      return { ok: true };
+    }
+    const llmMode = job.mode;
+    const state = this.runtime.get(jobId);
+    if (!state?.parsed || !state.draftResult) {
+      throw new Error(`Hasil tahap analyze belum tersedia untuk job ${jobId}`);
+    }
+
+    const providers = this.store.listProviders();
+    const profile =
+      providers.find((p) => p.id === llmMode.profileId) ??
+      providers.find((p) => p.label === llmMode.provider || p.preset === llmMode.provider);
+
+    if (!profile) {
+      const msg = `Profil provider "${llmMode.provider}" tidak ditemukan di Pengaturan.`;
+      this.stepFail(jobId, msg);
+      throw new Error(msg);
+    }
+
+    this.store.updateJobStage(jobId, {
+      status: "running",
+      stage: "llm_map",
+      message: `Meringkas dengan ${profile.label} (${profile.defaultModel})...`
+    });
+    this.emit(jobId, "running", "llm_map", `Meringkas dengan ${profile.label} (${profile.defaultModel})...`, 75);
+
+    try {
+      const tempSetting = this.store.getSetting<number>("llmTemperature") ?? 0.2;
+      const maxTokensSetting = this.store.getSetting<number>("llmMaxTokens") ?? 2048;
+      const apiKey = this.getApiKey(profile.apiKeyRef);
+      const enriched = await enrichResultWithLlm({
+        parsed: state.parsed,
+        draftResult: state.draftResult,
+        profile: { ...profile, defaultModel: job.mode.model || profile.defaultModel },
+        apiKey,
+        temperature: tempSetting,
+        maxTokens: maxTokensSetting
+      });
+      this.assertNotCancelled(jobId);
+      state.draftResult = enriched;
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof JobCancelledError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      this.stepFail(jobId, msg);
+      throw err;
+    }
   }
 
   async stepFinalize(jobId: string): Promise<Result> {

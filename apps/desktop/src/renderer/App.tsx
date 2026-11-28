@@ -1,13 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { History, Home, Moon, Sliders, Sun, Workflow } from "lucide-react";
 import { TRANSLATIONS } from "./i18n/translations";
 import { useUiStore, type Screen } from "./store/uiStore";
 import {
   AuroraBackground,
-  GlassPanel,
   NeuButton,
-  NeuSegmented,
-  NeuToggle,
   ToastStack
 } from "./components/ui/Primitives";
 import { HistoryScreen } from "./screens/HistoryScreen";
@@ -15,8 +12,10 @@ import { HomeScreen } from "./screens/HomeScreen";
 import { ProcessingScreen } from "./screens/ProcessingScreen";
 import { ReadyScreen } from "./screens/ReadyScreen";
 import { ResultScreen } from "./screens/ResultScreen";
+import { SettingsScreen } from "./screens/SettingsScreen";
 import { SourcePanel } from "./screens/SourcePanel";
 import { SplashScreen } from "./screens/SplashScreen";
+import { WizardScreen } from "./screens/WizardScreen";
 
 export function App() {
   const {
@@ -27,14 +26,12 @@ export function App() {
     screen,
     runtime,
     toasts,
-    setLang,
     setTheme,
-    setReducedTransparency,
-    setReducedMotion,
     setScreen,
     setRuntime,
     dismissToast
   } = useUiStore();
+  const [wizardOpen, setWizardOpen] = useState(false);
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
@@ -177,33 +174,7 @@ export function App() {
                 </div>
               ) : null}
               {screen === "settings" ? (
-                <div className="flex flex-col gap-5 max-w-lg">
-                  <h1 className="text-[22px] font-bold m-0">{t.navSettings}</h1>
-                  <GlassPanel className="p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{t.language}</span>
-                      <NeuSegmented
-                        ariaLabel={t.language}
-                        value={lang}
-                        onChange={setLang}
-                        options={[
-                          { value: "id", label: "Indonesia" },
-                          { value: "en", label: "English" }
-                        ]}
-                      />
-                    </div>
-                    <NeuToggle
-                      label={t.reducedTransparency}
-                      checked={reducedTransparency}
-                      onChange={setReducedTransparency}
-                    />
-                    <NeuToggle
-                      label={t.reducedMotion}
-                      checked={reducedMotion}
-                      onChange={setReducedMotion}
-                    />
-                  </GlassPanel>
-                </div>
+                <SettingsScreen onOpenWizard={() => setWizardOpen(true)} />
               ) : null}
             </main>
 
@@ -212,6 +183,7 @@ export function App() {
         </div>
       </div>
 
+      <WizardScreen open={wizardOpen} onClose={() => setWizardOpen(false)} />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

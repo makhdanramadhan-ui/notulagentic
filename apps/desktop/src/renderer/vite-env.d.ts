@@ -3,6 +3,8 @@ import type {
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  PresetId,
+  ProviderProfile,
   Result,
   RuntimeStatus,
   SpikeHelloResponse
@@ -12,6 +14,19 @@ export interface DetectedFileInfo {
   inputType: "document" | "data" | "meeting" | "chat";
   format: string;
   sizeBytes: number;
+}
+
+export interface ProviderPresetInfo {
+  id: PresetId;
+  label: string;
+  category: "local" | "free_tier" | "paid" | "custom";
+  baseUrl: string;
+  defaultModel: string;
+  defaultContextWindow: number;
+  supportsJsonMode: boolean;
+  supportsTranscription: boolean;
+  docsUrl: string;
+  note?: string;
 }
 
 interface NotulAgenticApi {
@@ -50,6 +65,28 @@ interface NotulAgenticApi {
   subscribeJob: (jobId: string) => Promise<boolean>;
   unsubscribeJob: (jobId: string) => Promise<boolean>;
   onJobEvent: (listener: (event: JobEvent) => void) => () => void;
+  getLlmPresets: () => Promise<ProviderPresetInfo[]>;
+  detectLocalLlm: () => Promise<{
+    ollama: { available: boolean; models: string[] };
+    lmstudio: { available: boolean; models: string[] };
+  }>;
+  listProviderModels: (payload: {
+    baseUrl: string;
+    apiKeyRef?: string;
+    apiKey?: string;
+  }) => Promise<string[]>;
+  testLlmConnection: (payload: {
+    profile: ProviderProfile;
+    apiKey?: string;
+  }) => Promise<{ latencyMs: number; reply: string }>;
+  listProviders: () => Promise<ProviderProfile[]>;
+  saveProvider: (payload: {
+    profile: ProviderProfile;
+    apiKey?: string;
+  }) => Promise<ProviderProfile>;
+  deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
+  getSetting: <T = unknown>(key: string) => Promise<T | null>;
+  setSetting: (key: string, value: unknown) => Promise<boolean>;
 }
 
 declare global {

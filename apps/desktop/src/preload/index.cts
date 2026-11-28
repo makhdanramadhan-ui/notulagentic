@@ -3,6 +3,7 @@ import type {
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  ProviderProfile,
   Result,
   RuntimeStatus,
   SpikeHelloResponse
@@ -50,6 +51,28 @@ export interface NotulAgenticApi {
   subscribeJob: (jobId: string) => Promise<boolean>;
   unsubscribeJob: (jobId: string) => Promise<boolean>;
   onJobEvent: (listener: (event: JobEvent) => void) => () => void;
+  getLlmPresets: () => Promise<unknown[]>;
+  detectLocalLlm: () => Promise<{
+    ollama: { available: boolean; models: string[] };
+    lmstudio: { available: boolean; models: string[] };
+  }>;
+  listProviderModels: (payload: {
+    baseUrl: string;
+    apiKeyRef?: string;
+    apiKey?: string;
+  }) => Promise<string[]>;
+  testLlmConnection: (payload: {
+    profile: ProviderProfile;
+    apiKey?: string;
+  }) => Promise<{ latencyMs: number; reply: string }>;
+  listProviders: () => Promise<ProviderProfile[]>;
+  saveProvider: (payload: {
+    profile: ProviderProfile;
+    apiKey?: string;
+  }) => Promise<ProviderProfile>;
+  deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
+  getSetting: <T = unknown>(key: string) => Promise<T | null>;
+  setSetting: (key: string, value: unknown) => Promise<boolean>;
 }
 
 const api: NotulAgenticApi = {
@@ -84,7 +107,16 @@ const api: NotulAgenticApi = {
     return () => {
       ipcRenderer.removeListener("job:event", wrapped);
     };
-  }
+  },
+  getLlmPresets: () => ipcRenderer.invoke("llm:presets"),
+  detectLocalLlm: () => ipcRenderer.invoke("llm:detect-local"),
+  listProviderModels: (payload) => ipcRenderer.invoke("llm:list-models", payload),
+  testLlmConnection: (payload) => ipcRenderer.invoke("llm:test", payload),
+  listProviders: () => ipcRenderer.invoke("providers:list"),
+  saveProvider: (payload) => ipcRenderer.invoke("providers:save", payload),
+  deleteProvider: (id, apiKeyRef) => ipcRenderer.invoke("providers:delete", id, apiKeyRef),
+  getSetting: (key) => ipcRenderer.invoke("settings:get", key),
+  setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value)
 };
 
 contextBridge.exposeInMainWorld("notulagentic", api);

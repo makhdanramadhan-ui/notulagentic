@@ -7,6 +7,7 @@ import type {
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  ProviderProfile,
   Result,
   RuntimeStatus
 } from "@notulagentic/shared";
@@ -31,10 +32,40 @@ interface StoredRuntimeSecrets {
   owner: OwnerCredentials;
 }
 
+type ProviderKeyMap = Record<string, string>;
+
 let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
 let supervisor: RuntimeSupervisor | null = null;
 let shuttingDown = false;
 const activeSseControllers = new Map<string, AbortController>();
+
+function loadProviderKeys(userDataDir: string): ProviderKeyMap {
+  const filePath = path.join(userDataDir, "provider-keys.bin");
+  if (!existsSync(filePath) || !safeStorage.isEncryptionAvailable()) return {};
+  try {
+    return JSON.parse(safeStorage.decryptString(readFileSync(filePath))) as ProviderKeyMap;
+  } catch {
+    return {};
+  }
+}
+
+function saveProviderKeys(userDataDir: string, map: ProviderKeyMap): void {
+  mkdirSync(userDataDir, { recursive: true });
+  const filePath = path.join(userDataDir, "provider-keys.bin");
+  if (safeStorage.isEncryptionAvailable()) {
+    writeFileSync(filePath, safeStorage.encryptString(JSON.stringify(map)));
+  }
+}
+
+async function syncProviderKeysToEngine(userDataDir: string): Promise<void> {
+  const keys = loadProviderKeys(userDataDir);
+  for (const [ref, apiKey] of Object.entries(keys)) {
+    await engineJson("/internal/keys", {
+      method: "POST",
+      body: JSON.stringify({ ref, apiKey })
+    });
+  }
+}
 
 function loadOrCreateSecrets(userDataDir: string): StoredRuntimeSecrets {
   mkdirSync(userDataDir, { recursive: true });
@@ -109,7 +140,9 @@ async function startRuntime(): Promise<RuntimeStatus> {
       if (line) console.log(`[${source}] ${line}`);
     }
   });
-  return supervisor.start();
+  const status = await supervisor.start();
+  await syncProviderKeysToEngine(userDataDir);
+  return status;
 }
 
 function createWindow(): void {
@@ -324,6 +357,96 @@ ipcMain.handle("jobs:subscribe", async (_event, jobId: string) => {
 ipcMain.handle("jobs:unsubscribe", (_event, jobId: string) => {
   activeSseControllers.get(jobId)?.abort();
   activeSseControllers.delete(jobId);
+  return true;
+});
+
+ipcMain.handle("llm:presets", async () => {
+  const res = await engineJson<{ ok: true; presets: unknown[] }>("/llm/presets");
+  return res.presets;
+});
+
+ipcMain.handle("llm:detect-local", async () => {
+  return engineJson<{
+    ok: true;
+    ollama: { available: boolean; models: string[] };
+    lmstudio: { available: boolean; models: string[] };
+  }>("/llm/local/detect");
+});
+
+ipcMain.handle(
+  "llm:list-models",
+  async (_event, payload: { baseUrl: string; apiKeyRef?: string; apiKey?: string }) => {
+    const res = await engineJson<{ ok: true; models: string[] }>("/llm/models", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    return res.models;
+  }
+);
+
+ipcMain.handle(
+  "llm:test",
+  async (_event, payload: { profile: ProviderProfile; apiKey?: string }) => {
+    return engineJson<{ ok: true; latencyMs: number; reply: string }>("/llm/test", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  }
+);
+
+ipcMain.handle("providers:list", async () => {
+  const res = await engineJson<{ ok: true; providers: ProviderProfile[] }>("/providers");
+  return res.providers;
+});
+
+ipcMain.handle(
+  "providers:save",
+  async (_event, payload: { profile: ProviderProfile; apiKey?: string }) => {
+    const userDataDir = app.getPath("userData");
+    const profileToSave: ProviderProfile = { ...payload.profile };
+    if (payload.apiKey && payload.apiKey.trim()) {
+      const ref = profileToSave.apiKeyRef ?? `key-${profileToSave.id}`;
+      profileToSave.apiKeyRef = ref;
+      const keys = loadProviderKeys(userDataDir);
+      keys[ref] = payload.apiKey.trim();
+      saveProviderKeys(userDataDir, keys);
+      await engineJson("/internal/keys", {
+        method: "POST",
+        body: JSON.stringify({ ref, apiKey: payload.apiKey.trim() })
+      });
+    }
+    const res = await engineJson<{ ok: true; provider: ProviderProfile }>("/providers", {
+      method: "POST",
+      body: JSON.stringify(profileToSave)
+    });
+    return res.provider;
+  }
+);
+
+ipcMain.handle("providers:delete", async (_event, id: string, apiKeyRef?: string) => {
+  const userDataDir = app.getPath("userData");
+  if (apiKeyRef) {
+    const keys = loadProviderKeys(userDataDir);
+    delete keys[apiKeyRef];
+    saveProviderKeys(userDataDir, keys);
+    await engineJson(`/internal/keys/${encodeURIComponent(apiKeyRef)}`, { method: "DELETE" });
+  }
+  await engineJson(`/providers/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return true;
+});
+
+ipcMain.handle("settings:get", async (_event, key: string) => {
+  const res = await engineJson<{ ok: true; value: unknown }>(
+    `/settings/${encodeURIComponent(key)}`
+  );
+  return res.value;
+});
+
+ipcMain.handle("settings:set", async (_event, key: string, value: unknown) => {
+  await engineJson(`/settings/${encodeURIComponent(key)}`, {
+    method: "PUT",
+    body: JSON.stringify({ value })
+  });
   return true;
 });
 

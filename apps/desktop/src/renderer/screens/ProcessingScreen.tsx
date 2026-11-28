@@ -140,10 +140,44 @@ export function ProcessingScreen() {
           )}
           {errorMsg ? (
             <div
-              className="mt-3 p-3 rounded-[12px] text-[13px]"
+              className="mt-3 p-4 rounded-[12px] text-[13px] flex flex-col gap-3"
               style={{ background: "var(--danger-bg)", color: "var(--danger)" }}
             >
-              {errorMsg}
+              <div>{errorMsg}</div>
+              <div className="flex flex-wrap gap-2">
+                <NeuButton
+                  variant="primary"
+                  onClick={async () => {
+                    if (!activeJob) return;
+                    const retryJob = await window.notulagentic.createJob({
+                      filePath: activeJob.filePath,
+                      inputType: activeJob.inputType,
+                      mode: activeJob.mode,
+                      template: activeJob.template ?? undefined
+                    });
+                    setErrorMsg(null);
+                    setActiveJob(retryJob.id, retryJob, null);
+                  }}
+                >
+                  Coba lagi
+                </NeuButton>
+                <NeuButton onClick={() => setScreen("settings")}>Ganti model</NeuButton>
+                <NeuButton
+                  onClick={async () => {
+                    if (!activeJob) return;
+                    const detJob = await window.notulagentic.createJob({
+                      filePath: activeJob.filePath,
+                      inputType: activeJob.inputType,
+                      mode: { kind: "deterministic" },
+                      template: activeJob.template ?? undefined
+                    });
+                    setErrorMsg(null);
+                    setActiveJob(detJob.id, detJob, null);
+                  }}
+                >
+                  Lanjutkan tanpa LLM
+                </NeuButton>
+              </div>
             </div>
           ) : null}
         </GlassPanel>

@@ -15,6 +15,12 @@ import {
 import { exportResultToDocx } from "./export/docx.js";
 import { exportResultToMarkdown } from "./export/markdown.js";
 import { JobCancelledError, JobCoordinator, JobNotFoundError } from "./jobs/coordinator.js";
+import {
+  callChatCompletion,
+  detectLocalProviders,
+  listProviderModels
+} from "./llm/client.js";
+import { PROVIDER_PRESETS } from "./llm/presets.js";
 import { detectFile } from "./parsers/detect.js";
 import { EngineStore } from "./store/database.js";
 
@@ -334,6 +340,83 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
     try {
       const job = coordinator.stepFail(parsed.data.jobId, parsed.data.error);
       return { ok: true, job };
+    } catch (err) {
+      return handleToolError(err, reply);
+    }
+  });
+
+  app.post("/internal/keys", async (request, reply) => {
+    const body = request.body as { ref?: string; apiKey?: string };
+    if (!body?.ref || typeof body.apiKey !== "string") {
+      return reply.code(400).send({ ok: false, error: "invalid_key_payload" });
+    }
+    coordinator.setApiKey(body.ref, body.apiKey);
+    return { ok: true };
+  });
+
+  app.delete("/internal/keys/:ref", async (request) => {
+    const { ref } = request.params as { ref: string };
+    coordinator.deleteApiKey(ref);
+    return { ok: true };
+  });
+
+  app.get("/llm/presets", async () => {
+    return { ok: true, presets: PROVIDER_PRESETS };
+  });
+
+  app.get("/llm/local/detect", async () => {
+    const detected = await detectLocalProviders();
+    return { ok: true, ...detected };
+  });
+
+  app.post("/llm/models", async (request, reply) => {
+    const body = request.body as { baseUrl?: string; apiKeyRef?: string; apiKey?: string };
+    if (!body?.baseUrl) {
+      return reply.code(400).send({ ok: false, error: "baseUrl is required" });
+    }
+    try {
+      const key = body.apiKey ?? coordinator.getApiKey(body.apiKeyRef);
+      const models = await listProviderModels(body.baseUrl, key);
+      return { ok: true, models };
+    } catch (err) {
+      return reply.code(502).send({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  });
+
+  app.post("/llm/test", async (request, reply) => {
+    const body = request.body as { profile?: unknown; apiKey?: string };
+    const parsed = ProviderProfileSchema.safeParse(body?.profile);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_profile" });
+    }
+    try {
+      const key = body.apiKey ?? coordinator.getApiKey(parsed.data.apiKeyRef);
+      const res = await callChatCompletion({
+        profile: parsed.data,
+        apiKey: key,
+        temperature: 0,
+        maxTokens: 32,
+        messages: [{ role: "user", content: 'Reply with OK in one word.' }]
+      });
+      return { ok: true, latencyMs: res.latencyMs, reply: res.content.slice(0, 120) };
+    } catch (err) {
+      return reply.code(502).send({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  });
+
+  app.post("/llm/chat", async (request, reply) => {
+    const parsed = ToolJobIdSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ ok: false, error: "invalid_payload" });
+    }
+    try {
+      return await coordinator.stepLlm(parsed.data.jobId);
     } catch (err) {
       return handleToolError(err, reply);
     }
