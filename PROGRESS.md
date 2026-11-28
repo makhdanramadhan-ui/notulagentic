@@ -31,7 +31,7 @@ Sumber kebenaran: [docs/PRD.md](docs/PRD.md). Keputusan teknis & hasil `[VERIFIK
 | 2026-11-28 | M2 Workflow tanpa LLM + UI inti | `10ec3a3`, `e4cf377` | `pnpm test` -> 26 passed; `verify-m2-e2e.mjs` & `verify-axe-ui.mjs` -> exit 0 |
 | 2026-11-28 | M3 LLM gateway, validasi, S1 & S8 | `efa9d1d`, `8e1b6cb` | `pnpm test` -> 30 passed; `verify-axe-ui.mjs` -> exit 0 |
 | 2026-11-28 | M4 Transkripsi rapat & workflow | `b9f72b6` | `pnpm build/typecheck/lint/test` -> 33 passed (exit 0) |
-| 2026-11-28 | M5 Evaluasi, S6 Bandingkan, M6 CI & packaging | (commit berikutnya) | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 33 passed; `pnpm eval` -> exit 0 (100% rujukan, 100% angka); `verify-axe-ui.mjs` -> exit 0 |
+| 2026-11-28 | M5 Evaluasi, S6 Bandingkan, M6 CI & packaging | `63d12fa` | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 33 passed; `pnpm eval` -> exit 0 (100% rujukan, 100% angka); `verify-axe-ui.mjs` -> exit 0 |
 
 ## Sisa pekerjaan untuk rilis publik v1.0.0
 
