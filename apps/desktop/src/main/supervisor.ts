@@ -11,6 +11,7 @@ export interface SupervisorPaths {
   engineEntry: string;
   n8nBin: string;
   workflowsDir: string;
+  promptsDir?: string;
   n8nUserFolder: string;
   dataDir: string;
 }
@@ -250,7 +251,8 @@ export class RuntimeSupervisor {
           NA_SESSION_TOKEN: this.sessionToken,
           NA_N8N_URL: n8nUrl,
           NA_WEBHOOK_SECRET: this.webhookSecret,
-          NA_DATA_DIR: dataDir
+          NA_DATA_DIR: dataDir,
+          ...(this.options.paths.promptsDir ? { NA_PROMPTS_DIR: this.options.paths.promptsDir } : {})
         },
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"]
@@ -383,7 +385,30 @@ export function resolveDevSupervisorPaths(repoRoot: string, userDataDir: string)
     engineEntry: path.join(repoRoot, "packages", "engine", "dist", "index.js"),
     n8nBin: path.join(repoRoot, "resources", "n8n", "node_modules", "n8n", "bin", "n8n"),
     workflowsDir: path.join(repoRoot, "workflows"),
+    promptsDir: path.join(repoRoot, "resources", "prompts"),
     n8nUserFolder: path.join(userDataDir, "n8n"),
     dataDir: path.join(userDataDir, "data")
+  };
+}
+
+export function resolveSupervisorPaths(opts: {
+  isPackaged: boolean;
+  repoRoot: string;
+  resourcesPath: string;
+  userDataDir: string;
+}): SupervisorPaths {
+  if (!opts.isPackaged) {
+    return resolveDevSupervisorPaths(opts.repoRoot, opts.userDataDir);
+  }
+  const platformArch = `${process.platform}-${process.arch}`;
+  const nodeFile = process.platform === "win32" ? "node.exe" : "node";
+  return {
+    nodeBin: path.join(opts.resourcesPath, "bin", platformArch, nodeFile),
+    engineEntry: path.join(opts.resourcesPath, "engine", "dist", "index.js"),
+    n8nBin: path.join(opts.resourcesPath, "n8n", "node_modules", "n8n", "bin", "n8n"),
+    workflowsDir: path.join(opts.resourcesPath, "workflows"),
+    promptsDir: path.join(opts.resourcesPath, "prompts"),
+    n8nUserFolder: path.join(opts.userDataDir, "n8n"),
+    dataDir: path.join(opts.userDataDir, "data")
   };
 }

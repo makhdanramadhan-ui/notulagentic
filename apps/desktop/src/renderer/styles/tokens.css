@@ -265,3 +265,59 @@ body,
   transition-duration: 100ms !important;
   animation-duration: 0.01ms !important;
 }
+
+@keyframes pulseRing {
+  0%,
+  100% {
+    box-shadow: var(--neu-pressed), 0 0 0 0 rgba(79, 70, 229, 0.25);
+  }
+  50% {
+    box-shadow: var(--neu-pressed), 0 0 0 8px rgba(79, 70, 229, 0);
+  }
+}
+
+.dropzone-surface {
+  background: var(--bg);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--neu-pressed);
+}
+
+.dropzone-surface:hover {
+  border-color: var(--accent);
+}
+
+.dropzone-dragging {
+  border-color: var(--accent);
+  border-style: solid;
+  animation: pulseRing 1.4s ease-in-out infinite;
+}
+
+.result-card {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  border-radius: var(--r-lg);
+}
+
+.result-card:hover {
+  border-color: var(--accent);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+}

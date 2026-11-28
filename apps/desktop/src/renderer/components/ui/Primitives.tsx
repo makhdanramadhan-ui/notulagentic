@@ -1,6 +1,10 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, Check, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import type { PointStatus, ResultMode, SourceRef } from "@notulagentic/shared";
+
+const SPRING = { type: "spring" as const, stiffness: 420, damping: 32 };
+const EASE_SPRING = [0.22, 1, 0.36, 1] as const;
 
 export function AuroraBackground() {
   const [paused, setPaused] = useState(false);
@@ -44,19 +48,24 @@ export function NeuButton({
   variant = "secondary",
   children,
   className = "",
+  disabled,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary";
 }) {
   const base = variant === "primary" ? "neu-btn-primary" : "neu-btn-secondary";
   return (
-    <button
+    <motion.button
       type="button"
-      {...rest}
+      disabled={disabled}
+      whileHover={disabled ? undefined : { y: -1.5 }}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
+      transition={SPRING}
+      {...(rest as Record<string, unknown>)}
       className={`${base} inline-flex items-center justify-center gap-2 px-4 py-2 text-[14px] font-medium cursor-pointer ${className}`}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -78,19 +87,21 @@ export function NeuToggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className="relative inline-flex items-center w-12 h-7 rounded-full p-1 transition-colors cursor-pointer"
+        className="relative inline-flex items-center w-12 h-7 rounded-full p-1 cursor-pointer"
         style={{
           background: checked ? "var(--accent)" : "var(--bg)",
           boxShadow: checked ? "var(--neu-flat)" : "var(--neu-pressed)",
           border: "1px solid var(--border)"
         }}
       >
-        <span
-          className="inline-block w-5 h-5 rounded-full transition-transform"
+        <motion.span
+          layout
+          transition={SPRING}
+          className="inline-block w-5 h-5 rounded-full"
           style={{
             background: "#FFFFFF",
             boxShadow: "var(--neu-raised-sm)",
-            transform: checked ? "translateX(20px)" : "translateX(0)"
+            marginLeft: checked ? "auto" : 0
           }}
         />
       </button>
@@ -109,6 +120,7 @@ export function NeuSegmented<T extends string>({
   onChange: (v: T) => void;
   ariaLabel: string;
 }) {
+  const groupId = useId();
   return (
     <div
       role="radiogroup"
@@ -124,21 +136,21 @@ export function NeuSegmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className="min-h-[36px] px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-all cursor-pointer"
-            style={
-              active
-                ? {
-                    background: "var(--accent)",
-                    color: "var(--accent-text)",
-                    boxShadow: "var(--neu-raised-sm)"
-                  }
-                : {
-                    background: "transparent",
-                    color: "var(--text-2)"
-                  }
-            }
+            className="relative min-h-[36px] px-3.5 py-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer border-0 bg-transparent"
+            style={{ color: active ? "var(--accent-text)" : "var(--text-2)" }}
           >
-            {opt.label}
+            {active ? (
+              <motion.span
+                layoutId={`seg-${groupId}`}
+                transition={SPRING}
+                className="absolute inset-0 rounded-[10px]"
+                style={{
+                  background: "var(--accent)",
+                  boxShadow: "var(--neu-raised-sm)"
+                }}
+              />
+            ) : null}
+            <span className="relative z-10">{opt.label}</span>
           </button>
         );
       })}
@@ -148,20 +160,19 @@ export function NeuSegmented<T extends string>({
 
 export function ModeBadge({ mode, label }: { mode: ResultMode; label?: string }) {
   const isDet = mode.kind === "deterministic";
-  const text =
-    label ?? (isDet ? "Tanpa LLM" : `LLM: ${mode.provider} · ${mode.model}`);
+  const text = label ?? (isDet ? "Tanpa LLM" : `LLM: ${mode.provider} · ${mode.model}`);
   return (
     <span
       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[13px] font-medium border"
       style={{
         background: isDet ? "var(--bg)" : "rgba(79,70,229,0.14)",
-        color: isDet ? "var(--text-2)" : "var(--accent)",
+        color: isDet ? "var(--text-2)" : "var(--accent-link)",
         borderColor: isDet ? "var(--border)" : "var(--accent)"
       }}
     >
       <span
         className="w-2 h-2 rounded-full"
-        style={{ background: isDet ? "var(--text-3)" : "var(--accent)" }}
+        style={{ background: isDet ? "var(--accent-2)" : "var(--accent)" }}
       />
       {text}
     </span>
@@ -196,10 +207,13 @@ export function SourceChip({
   onSelect: (ref: SourceRef) => void;
 }) {
   return (
-    <button
+    <motion.button
       type="button"
+      whileHover={{ y: -1 }}
+      whileTap={{ scale: 0.94 }}
+      transition={SPRING}
       onClick={() => onSelect(sourceRef)}
-      className="font-mono-num inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium border cursor-pointer transition-colors"
+      className="font-mono-num inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border cursor-pointer"
       style={{
         background: active ? "var(--accent)" : "var(--bg)",
         color: active ? "var(--accent-text)" : "var(--text-2)",
@@ -208,7 +222,7 @@ export function SourceChip({
       title="Lihat sumber kutipan"
     >
       {formatChipLabel(sourceRef)}
-    </button>
+    </motion.button>
   );
 }
 
@@ -245,30 +259,47 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(15, 23, 42, 0.45)" }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
-      <GlassPanel strong className="w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <h2 className="text-[20px] font-semibold m-0">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup modal"
-            className="neu-btn-secondary w-10 h-10 flex items-center justify-center rounded-full cursor-pointer"
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(15, 23, 42, 0.45)" }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.24, ease: EASE_SPRING }}
+            className="w-full max-w-2xl"
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        {children}
-      </GlassPanel>
-    </div>
+            <GlassPanel strong className="w-full max-h-[85vh] overflow-y-auto p-6">
+              <div className="flex items-center justify-between gap-4 mb-4">
+                <h2 className="text-[20px] font-semibold m-0">{title}</h2>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.93 }}
+                  onClick={onClose}
+                  aria-label="Tutup modal"
+                  className="neu-btn-secondary w-10 h-10 flex items-center justify-center rounded-full cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </motion.button>
+              </div>
+              {children}
+            </GlassPanel>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
 
@@ -279,30 +310,38 @@ export function ToastStack({
   toasts: Array<{ id: string; kind: string; text: string }>;
   onDismiss: (id: string) => void;
 }) {
-  if (toasts.length === 0) return null;
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm" role="status">
-      {toasts.map((t) => (
-        <GlassPanel
-          key={t.id}
-          strong
-          className="px-4 py-3 flex items-center justify-between gap-3 text-[13px]"
-        >
-          <span className="flex items-center gap-2">
-            {t.kind === "success" ? <Check className="w-4 h-4 text-emerald-600" /> : null}
-            <span>{t.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => onDismiss(t.id)}
-            aria-label="Tutup notifikasi"
-            className="p-1 cursor-pointer bg-transparent border-0"
-            style={{ color: "var(--text-2)" }}
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <motion.div
+            key={t.id}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ duration: 0.22, ease: EASE_SPRING }}
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </GlassPanel>
-      ))}
+            <GlassPanel
+              strong
+              className="px-4 py-3 flex items-center justify-between gap-3 text-[13px]"
+            >
+              <span className="flex items-center gap-2">
+                {t.kind === "success" ? <Check className="w-4 h-4 text-emerald-600" /> : null}
+                <span>{t.text}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onDismiss(t.id)}
+                aria-label="Tutup notifikasi"
+                className="p-1 cursor-pointer bg-transparent border-0"
+                style={{ color: "var(--text-2)" }}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </GlassPanel>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

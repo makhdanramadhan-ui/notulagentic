@@ -1,15 +1,13 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { FileSpreadsheet, FileText, MessageSquare, Mic, Upload } from "lucide-react";
+import { motion } from "motion/react";
 import type { JobRecord } from "@notulagentic/shared";
 import { TRANSLATIONS } from "../i18n/translations";
 import { useUiStore } from "../store/uiStore";
-import {
-  GlassPanel,
-  Modal,
-  ModeBadge,
-  NeuButton
-} from "../components/ui/Primitives";
+import { GlassPanel, Modal, ModeBadge, NeuButton } from "../components/ui/Primitives";
 import { TradeoffTable } from "../components/ui/DataViews";
+
+const EASE_SPRING = [0.22, 1, 0.36, 1] as const;
 
 function inputIcon(type: JobRecord["inputType"]) {
   if (type === "data") return <FileSpreadsheet className="w-5 h-5" />;
@@ -77,7 +75,7 @@ export function HomeScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-bold m-0">{t.greeting}</h1>
+          <h1 className="text-[26px] font-bold tracking-tight m-0">{t.greeting}</h1>
           <p className="text-[14px] m-0 mt-1" style={{ color: "var(--text-2)" }}>
             100% lokal di perangkat Anda. Angka dihitung kode, setiap poin memiliki sumber.
           </p>
@@ -88,9 +86,12 @@ export function HomeScreen() {
         </div>
       </div>
 
-      <div
+      <motion.div
         role="button"
         tabIndex={0}
+        whileHover={{ scale: 1.005 }}
+        whileTap={{ scale: 0.992 }}
+        transition={{ duration: 0.2, ease: EASE_SPRING }}
         onClick={() => void handleBrowse()}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -104,34 +105,51 @@ export function HomeScreen() {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => void handleDrop(e)}
-        className="neu-inset p-10 flex flex-col items-center justify-center text-center gap-3 cursor-pointer"
-        style={{
-          borderColor: dragging ? "var(--accent)" : "var(--border)",
-          borderWidth: dragging ? 2 : 1
-        }}
+        className={`dropzone-surface ${dragging ? "dropzone-dragging" : ""} p-11 flex flex-col items-center justify-center text-center gap-3.5 cursor-pointer`}
       >
-        <div
-          className="w-14 h-14 rounded-2xl flex items-center justify-center"
-          style={{ background: "var(--glass-strong)", color: "var(--accent)" }}
+        <motion.div
+          animate={dragging ? { y: -6, scale: 1.08 } : { y: 0, scale: 1 }}
+          transition={{ type: "spring", stiffness: 360, damping: 22 }}
+          className="w-16 h-16 rounded-2xl flex items-center justify-center"
+          style={{
+            background: "var(--glass-strong)",
+            color: "var(--accent-link)",
+            boxShadow: "var(--neu-raised-sm)"
+          }}
         >
           <Upload className="w-7 h-7" />
-        </div>
-        <div className="text-[16px] font-semibold">{t.dropzoneTitle}</div>
+        </motion.div>
+        <div className="text-[17px] font-semibold">{t.dropzoneTitle}</div>
         <div className="text-[13px] max-w-md" style={{ color: "var(--text-2)" }}>
           {t.dropzoneHint}
         </div>
-        <div className="flex items-center gap-4 mt-2 text-[13px]" style={{ color: "var(--text-3)" }}>
-          <span className="inline-flex items-center gap-1">
-            <FileText className="w-4 h-4" /> {t.typeDocument}
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-1 text-[13px]" style={{ color: "var(--text-3)" }}>
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
+            style={{ background: "var(--glass)", borderColor: "var(--border)" }}
+          >
+            <FileText className="w-3.5 h-3.5" /> {t.typeDocument}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <FileSpreadsheet className="w-4 h-4" /> {t.typeData}
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
+            style={{ background: "var(--glass)", borderColor: "var(--border)" }}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> {t.typeData}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <MessageSquare className="w-4 h-4" /> {t.typeChat}
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
+            style={{ background: "var(--glass)", borderColor: "var(--border)" }}
+          >
+            <Mic className="w-3.5 h-3.5" /> {t.typeMeeting}
+          </span>
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
+            style={{ background: "var(--glass)", borderColor: "var(--border)" }}
+          >
+            <MessageSquare className="w-3.5 h-3.5" /> {t.typeChat}
           </span>
         </div>
-      </div>
+      </motion.div>
 
       <div className="flex items-center justify-between">
         <h2 className="text-[18px] font-semibold m-0">{t.recentResults}</h2>
@@ -153,15 +171,23 @@ export function HomeScreen() {
         </GlassPanel>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {recentJobs.map((job) => (
-            <button
+          {recentJobs.map((job, idx) => (
+            <motion.button
               key={job.id}
               type="button"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: idx * 0.04, ease: EASE_SPRING }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => void openExistingJob(job.id)}
-              className="glass-panel p-4 text-left flex items-start justify-between gap-3 cursor-pointer hover:opacity-95 transition-opacity"
+              className="result-card p-4 text-left flex items-start justify-between gap-3 cursor-pointer"
             >
               <div className="flex items-start gap-3 min-w-0">
-                <div className="mt-0.5" style={{ color: "var(--accent)" }}>
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ background: "var(--bg)", color: "var(--accent-link)" }}
+                >
                   {inputIcon(job.inputType)}
                 </div>
                 <div className="min-w-0">
@@ -172,7 +198,7 @@ export function HomeScreen() {
                 </div>
               </div>
               <ModeBadge mode={job.mode} />
-            </button>
+            </motion.button>
           ))}
         </div>
       )}

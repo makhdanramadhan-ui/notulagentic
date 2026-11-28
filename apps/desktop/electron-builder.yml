@@ -1,13 +1,26 @@
 appId: io.github.makhdanramadhan.notulagentic
 productName: NotulAgentic
+asar: true
+compression: normal
 directories:
   output: release
 files:
   - dist/**/*
   - package.json
 extraResources:
-  - from: ../../packages/engine/dist
+  - from: build-resources/engine
     to: engine
+  - from: ../../resources/bin/win32-x64
+    to: bin/win32-x64
+  - from: ../../resources/n8n
+    to: n8n
+    filter:
+      - "**/*"
+      - "!**/*.map"
+      - "!**/*.d.ts"
+      - "!**/test/**"
+      - "!**/tests/**"
+      - "!**/__tests__/**"
   - from: ../../workflows
     to: workflows
   - from: ../../resources/prompts
@@ -15,9 +28,15 @@ extraResources:
   - from: ../../resources/models.json
     to: models.json
 win:
+  signAndEditExecutable: false
   target:
     - target: nsis
       arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
 mac:
   target:
     - target: dmg

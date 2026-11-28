@@ -6,3 +6,4 @@ allowBuilds:
   esbuild: true
   electron: true
   core-js: false
+  electron-winstaller: false

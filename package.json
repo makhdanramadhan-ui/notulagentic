@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm -r test",
     "eval": "node eval/run-eval.mjs",
+    "package:win": "node scripts/build-win.mjs",
     "dev:desktop": "pnpm --filter @notulagentic/desktop dev"
   },
   "devDependencies": {

@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
-import { Columns2, History, Home, Moon, Sliders, Sun, Workflow } from "lucide-react";
+import { Columns2, FileText, History, Home, Moon, Sliders, Sun, Workflow } from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { TRANSLATIONS } from "./i18n/translations";
 import { useUiStore, type Screen } from "./store/uiStore";
-import {
-  AuroraBackground,
-  NeuButton,
-  ToastStack
-} from "./components/ui/Primitives";
+import { AuroraBackground, NeuButton, ToastStack } from "./components/ui/Primitives";
 import { CompareScreen } from "./screens/CompareScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
@@ -17,6 +14,8 @@ import { SettingsScreen } from "./screens/SettingsScreen";
 import { SourcePanel } from "./screens/SourcePanel";
 import { SplashScreen } from "./screens/SplashScreen";
 import { WizardScreen } from "./screens/WizardScreen";
+
+const EASE_SPRING = [0.22, 1, 0.36, 1] as const;
 
 export function App() {
   const {
@@ -52,10 +51,10 @@ export function App() {
 
   if (!isReady) {
     return (
-      <>
+      <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
         <AuroraBackground />
         <SplashScreen status={runtime} />
-      </>
+      </MotionConfig>
     );
   }
 
@@ -68,126 +67,171 @@ export function App() {
   ];
 
   return (
-    <div className="relative min-h-screen flex flex-col">
-      <AuroraBackground />
+    <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
+      <div className="relative min-h-screen flex flex-col">
+        <AuroraBackground />
 
-      <div className="relative z-10 flex-1 flex gap-4 p-4 max-w-[1600px] w-full mx-auto">
-        <nav
-          aria-label="Navigasi utama"
-          className="w-[228px] shrink-0 hidden md:flex flex-col justify-between glass-panel p-4"
-        >
-          <div className="flex flex-col gap-2">
-            <div className="px-3 py-2 text-[18px] font-bold tracking-tight">{t.appName}</div>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = screen === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setScreen(item.id)}
-                  className="min-h-[40px] px-3 py-2 rounded-[12px] flex items-center gap-3 text-[14px] font-medium border cursor-pointer transition-transform"
-                  style={
-                    active
-                      ? {
-                          background: "var(--accent)",
-                          color: "var(--accent-text)",
-                          borderColor: "transparent",
-                          boxShadow: "var(--neu-raised-sm)"
-                        }
-                      : {
-                          background: "transparent",
-                          color: "var(--text)",
-                          borderColor: "transparent"
-                        }
-                  }
-                >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            className="p-3 rounded-[14px] border text-[12px]"
-            style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+        <div className="relative z-10 flex-1 flex gap-4 p-4 max-w-[1600px] w-full mx-auto">
+          <nav
+            aria-label="Navigasi utama"
+            className="w-[236px] shrink-0 hidden md:flex flex-col justify-between glass-panel p-4"
           >
-            <div className="font-semibold">{t.modeDeterministic}</div>
-            <div style={{ color: "var(--text-3)" }}>Engine & n8n aktif</div>
-          </div>
-        </nav>
-
-        <div className="flex-1 min-w-0 flex flex-col gap-4">
-          <header className="glass-panel px-5 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold text-[15px]">
-              <span className="md:hidden">{t.appName} · </span>
-              <span>
-                {navItems.find((n) => n.id === screen)?.label ?? t.appName}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <NeuButton
-                aria-label={theme === "light" ? t.themeDark : t.themeLight}
-                onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-              >
-                {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                <span className="hidden sm:inline">
-                  {theme === "light" ? t.themeDark : t.themeLight}
-                </span>
-              </NeuButton>
-            </div>
-          </header>
-
-          <div className="flex-1 flex flex-col xl:flex-row gap-4 min-w-0">
-            <main className="flex-1 min-w-0 glass-panel p-6">
-              {screen === "home" ? <HomeScreen /> : null}
-              {screen === "ready" ? <ReadyScreen /> : null}
-              {screen === "processing" ? <ProcessingScreen /> : null}
-              {screen === "result" ? <ResultScreen /> : null}
-              {screen === "history" ? <HistoryScreen /> : null}
-              {screen === "compare" ? <CompareScreen /> : null}
-              {screen === "workflow" ? (
-                <div className="flex flex-col gap-4">
-                  <h1 className="text-[22px] font-bold m-0">{t.navWorkflow}</h1>
-                  <p className="text-[14px] m-0" style={{ color: "var(--text-2)" }}>
-                    Workflow bawaan berjalan di n8n lokal ({runtime.n8nUrl}).
-                  </p>
-                  <ul className="list-none p-0 m-0 flex flex-col gap-2 text-[14px]">
-                    {["na-document-v1", "na-data-v1", "na-chat-v1", "na-error-v1"].map((wf) => (
-                      <li
-                        key={wf}
-                        className="px-4 py-3 rounded-[14px] border flex items-center justify-between"
-                        style={{ background: "var(--bg)", borderColor: "var(--border)" }}
-                      >
-                        <span className="font-mono-num">{wf}</span>
-                        <span className="text-[12px] font-medium text-emerald-600">Aktif</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div>
-                    <NeuButton
-                      variant="primary"
-                      onClick={() => void window.notulagentic.openN8nEditor()}
-                    >
-                      {t.openN8nEditor}
-                    </NeuButton>
-                  </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="px-2.5 py-2 mb-2 flex items-center gap-2.5">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center"
+                  style={{
+                    background: "var(--accent)",
+                    color: "var(--accent-text)",
+                    boxShadow: "var(--neu-raised-sm)"
+                  }}
+                >
+                  <FileText className="w-4 h-4" />
                 </div>
-              ) : null}
-              {screen === "settings" ? (
-                <SettingsScreen onOpenWizard={() => setWizardOpen(true)} />
-              ) : null}
-            </main>
+                <span className="text-[18px] font-bold tracking-tight">{t.appName}</span>
+              </div>
 
-            {screen === "result" ? <SourcePanel /> : null}
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = screen === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setScreen(item.id)}
+                    className="relative min-h-[42px] px-3.5 py-2 rounded-[12px] flex items-center gap-3 text-[14px] font-medium border-0 bg-transparent cursor-pointer"
+                    style={{ color: active ? "var(--accent-text)" : "var(--text)" }}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-[12px]"
+                        style={{
+                          background: "var(--accent)",
+                          boxShadow: "var(--neu-raised-sm)"
+                        }}
+                      />
+                    ) : null}
+                    <Icon className="relative z-10 w-4 h-4" />
+                    <span className="relative z-10">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className="p-3.5 rounded-[14px] border text-[12px] flex flex-col gap-1"
+              style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+            >
+              <div className="font-semibold flex items-center gap-2">
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ background: "var(--accent-2)" }}
+                />
+                {t.modeDeterministic}
+              </div>
+              <div style={{ color: "var(--text-3)" }}>Engine & n8n aktif</div>
+            </div>
+          </nav>
+
+          <div className="flex-1 min-w-0 flex flex-col gap-4">
+            <header className="glass-panel px-5 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-semibold text-[15px]">
+                <span className="md:hidden">{t.appName} · </span>
+                <span>{navItems.find((n) => n.id === screen)?.label ?? t.appName}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <NeuButton
+                  aria-label={theme === "light" ? t.themeDark : t.themeLight}
+                  onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+                >
+                  {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                  <span className="hidden sm:inline">
+                    {theme === "light" ? t.themeDark : t.themeLight}
+                  </span>
+                </NeuButton>
+              </div>
+            </header>
+
+            <div className="flex-1 flex flex-col xl:flex-row gap-4 min-w-0">
+              <main className="flex-1 min-w-0 glass-panel p-6 overflow-x-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={screen}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: EASE_SPRING }}
+                  >
+                    {screen === "home" ? <HomeScreen /> : null}
+                    {screen === "ready" ? <ReadyScreen /> : null}
+                    {screen === "processing" ? <ProcessingScreen /> : null}
+                    {screen === "result" ? <ResultScreen /> : null}
+                    {screen === "history" ? <HistoryScreen /> : null}
+                    {screen === "compare" ? <CompareScreen /> : null}
+                    {screen === "workflow" ? (
+                      <div className="flex flex-col gap-4">
+                        <h1 className="text-[22px] font-bold m-0">{t.navWorkflow}</h1>
+                        <p className="text-[14px] m-0" style={{ color: "var(--text-2)" }}>
+                          Workflow bawaan berjalan di n8n lokal ({runtime.n8nUrl}).
+                        </p>
+                        <ul className="list-none p-0 m-0 flex flex-col gap-2.5 text-[14px]">
+                          {[
+                            "na-document-v1",
+                            "na-data-v1",
+                            "na-chat-v1",
+                            "na-meeting-v1",
+                            "na-error-v1"
+                          ].map((wf) => (
+                            <li
+                              key={wf}
+                              className="px-4 py-3 rounded-[14px] border flex items-center justify-between"
+                              style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+                            >
+                              <span className="font-mono-num">{wf}</span>
+                              <span className="text-[12px] font-medium text-emerald-600">Aktif</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <div>
+                          <NeuButton
+                            variant="primary"
+                            onClick={() => void window.notulagentic.openN8nEditor()}
+                          >
+                            {t.openN8nEditor}
+                          </NeuButton>
+                        </div>
+                      </div>
+                    ) : null}
+                    {screen === "settings" ? (
+                      <SettingsScreen onOpenWizard={() => setWizardOpen(true)} />
+                    ) : null}
+                  </motion.div>
+                </AnimatePresence>
+              </main>
+
+              <AnimatePresence>
+                {screen === "result" ? (
+                  <motion.div
+                    initial={{ opacity: 0, x: 16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 16 }}
+                    transition={{ duration: 0.24, ease: EASE_SPRING }}
+                    className="w-full xl:w-[360px] shrink-0"
+                  >
+                    <SourcePanel />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
-      </div>
 
-      <WizardScreen open={wizardOpen} onClose={() => setWizardOpen(false)} />
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
-    </div>
+        <WizardScreen open={wizardOpen} onClose={() => setWizardOpen(false)} />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    </MotionConfig>
   );
 }

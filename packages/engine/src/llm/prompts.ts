@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const engineDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const repoPromptsDir = path.resolve(engineDir, "..", "..", "resources", "prompts");
+const repoPromptsDir =
+  process.env.NA_PROMPTS_DIR ?? path.resolve(engineDir, "..", "..", "resources", "prompts");
 
 export interface LoadedPrompt {
   task: string;

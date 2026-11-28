@@ -12,7 +12,7 @@ import type {
   RuntimeStatus
 } from "@notulagentic/shared";
 import {
-  resolveDevSupervisorPaths,
+  resolveSupervisorPaths,
   RuntimeSupervisor,
   type OwnerCredentials
 } from "./supervisor.js";
@@ -130,7 +130,12 @@ async function startRuntime(): Promise<RuntimeStatus> {
   }
   const userDataDir = app.getPath("userData");
   const secrets = loadOrCreateSecrets(userDataDir);
-  const paths = resolveDevSupervisorPaths(repoRoot, userDataDir);
+  const paths = resolveSupervisorPaths({
+    isPackaged: app.isPackaged,
+    repoRoot,
+    resourcesPath: process.resourcesPath,
+    userDataDir
+  });
   supervisor = new RuntimeSupervisor({
     paths,
     webhookSecret: secrets.webhookSecret,

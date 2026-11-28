@@ -13,6 +13,7 @@ release/
 apps/desktop/dist/
 apps/desktop/out/
 apps/desktop/release/
+apps/desktop/build-resources/
 resources/bin/
 resources/n8n/
 
