@@ -16,6 +16,7 @@ import {
   RuntimeSupervisor,
   type OwnerCredentials
 } from "./supervisor.js";
+import { AppUpdater, type UpdateState } from "./updater.js";
 
 const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } = electron;
 
@@ -36,8 +37,25 @@ type ProviderKeyMap = Record<string, string>;
 
 let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
 let supervisor: RuntimeSupervisor | null = null;
+let updater: AppUpdater | null = null;
 let shuttingDown = false;
 const activeSseControllers = new Map<string, AbortController>();
+
+function broadcastUpdateState(state: UpdateState): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("updater:state", state);
+  }
+}
+
+function getUpdater(): AppUpdater {
+  if (!updater) {
+    updater = new AppUpdater({
+      currentVersion: app.getVersion(),
+      onStateChange: broadcastUpdateState
+    });
+  }
+  return updater;
+}
 
 function loadProviderKeys(userDataDir: string): ProviderKeyMap {
   const filePath = path.join(userDataDir, "provider-keys.bin");
@@ -474,10 +492,39 @@ ipcMain.handle("n8n:open-editor", () => {
   return true;
 });
 
+ipcMain.handle("updater:state", () => {
+  return getUpdater().getState();
+});
+
+ipcMain.handle("updater:check", async () => {
+  return getUpdater().checkForUpdates(false);
+});
+
+ipcMain.handle("updater:download", async () => {
+  return getUpdater().downloadUpdate();
+});
+
+ipcMain.handle("updater:install", async () => {
+  const inst = getUpdater();
+  if (supervisor) {
+    await supervisor.stop();
+    supervisor = null;
+  }
+  inst.launchDownloadedInstaller(app.getPath("exe"));
+  shuttingDown = true;
+  app.quit();
+  return true;
+});
+
 app.whenReady().then(async () => {
   createWindow();
   try {
     const status = await startRuntime();
+    if (app.isPackaged && process.env.NA_ELECTRON_SMOKE !== "1" && process.env.NA_M2_E2E !== "1") {
+      setTimeout(() => {
+        void getUpdater().checkForUpdates(true);
+      }, 4000);
+    }
     if (process.env.NA_ELECTRON_SMOKE === "1" && mainWindow) {
       const reply = await mainWindow.webContents.executeJavaScript(
         'window.notulagentic.runHelloSpike("uji electron m0")'

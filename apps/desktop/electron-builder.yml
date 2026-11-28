@@ -23,6 +23,8 @@ win:
     - target: nsis
       arch: [x64]
 nsis:
+  artifactName: NotulAgentic.exe
+  differentialPackage: false
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

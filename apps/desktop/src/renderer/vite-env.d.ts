@@ -16,6 +16,27 @@ export interface DetectedFileInfo {
   sizeBytes: number;
 }
 
+export interface UpdateState {
+  status:
+    | "idle"
+    | "checking"
+    | "available"
+    | "not-available"
+    | "downloading"
+    | "downloaded"
+    | "error";
+  currentVersion: string;
+  latestVersion?: string;
+  releaseUrl?: string;
+  releaseNotes?: string;
+  downloadUrl?: string;
+  totalBytes?: number;
+  downloadedBytes?: number;
+  progress?: number;
+  downloadedPath?: string;
+  error?: string;
+}
+
 export interface ProviderPresetInfo {
   id: PresetId;
   label: string;
@@ -87,6 +108,11 @@ interface NotulAgenticApi {
   deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
   getSetting: <T = unknown>(key: string) => Promise<T | null>;
   setSetting: (key: string, value: unknown) => Promise<boolean>;
+  getUpdateState: () => Promise<UpdateState>;
+  onUpdateState: (listener: (state: UpdateState) => void) => () => void;
+  checkForUpdates: () => Promise<UpdateState>;
+  downloadUpdate: () => Promise<UpdateState>;
+  installUpdate: () => Promise<boolean>;
 }
 
 declare global {

@@ -1,8 +1,21 @@
 import { useEffect, useState } from "react";
-import { Columns2, FileText, History, Home, Moon, Sliders, Sun, Workflow } from "lucide-react";
+import {
+  Columns2,
+  Download,
+  FileText,
+  History,
+  Home,
+  Moon,
+  RefreshCw,
+  Sliders,
+  Sun,
+  Workflow,
+  X
+} from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { TRANSLATIONS } from "./i18n/translations";
 import { useUiStore, type Screen } from "./store/uiStore";
+import type { UpdateState } from "./vite-env";
 import { AuroraBackground, NeuButton, ToastStack } from "./components/ui/Primitives";
 import { CompareScreen } from "./screens/CompareScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
@@ -32,12 +45,24 @@ export function App() {
     dismissToast
   } = useUiStore();
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
     void window.notulagentic.getStatus().then(setRuntime);
     return window.notulagentic.onStatus(setRuntime);
   }, [setRuntime]);
+
+  useEffect(() => {
+    void window.notulagentic.getUpdateState().then(setUpdateState);
+    return window.notulagentic.onUpdateState((next) => {
+      setUpdateState(next);
+      if (next.status === "available" || next.status === "downloaded") {
+        setUpdateDismissed(false);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -154,6 +179,92 @@ export function App() {
                 </NeuButton>
               </div>
             </header>
+
+            <AnimatePresence>
+              {updateState &&
+              !updateDismissed &&
+              (updateState.status === "available" ||
+                updateState.status === "downloading" ||
+                updateState.status === "downloaded") ? (
+                <motion.div
+                  key="update-banner"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22, ease: EASE_SPRING }}
+                  className="glass-panel px-5 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ background: "var(--accent)", color: "var(--accent-text)" }}
+                    >
+                      {updateState.status === "downloading" ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-semibold">
+                        {updateState.status === "available"
+                          ? `Update v${updateState.latestVersion} tersedia`
+                          : updateState.status === "downloading"
+                            ? `Mengunduh NotulAgentic v${updateState.latestVersion}... ${updateState.progress ?? 0}%`
+                            : `Update v${updateState.latestVersion} siap dipasang`}
+                      </div>
+                      {updateState.status === "downloading" ? (
+                        <div
+                          className="mt-1.5 h-1.5 w-full max-w-xs rounded-full overflow-hidden"
+                          style={{ background: "var(--bg)" }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-150"
+                            style={{
+                              width: `${updateState.progress ?? 0}%`,
+                              background: "var(--accent)"
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <div className="text-[12px]" style={{ color: "var(--text-3)" }}>
+                          {updateState.status === "available"
+                            ? "Unduh dan pasang langsung dari aplikasi tanpa perlu buka browser."
+                            : "Aplikasi akan ditutup sebentar untuk memasang versi terbaru lalu terbuka kembali."}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {updateState.status === "available" ? (
+                      <NeuButton
+                        variant="primary"
+                        onClick={() => void window.notulagentic.downloadUpdate()}
+                      >
+                        <Download className="w-4 h-4" /> Unduh Update
+                      </NeuButton>
+                    ) : null}
+                    {updateState.status === "downloaded" ? (
+                      <NeuButton
+                        variant="primary"
+                        onClick={() => void window.notulagentic.installUpdate()}
+                      >
+                        <RefreshCw className="w-4 h-4" /> Restart & Pasang
+                      </NeuButton>
+                    ) : null}
+                    {updateState.status !== "downloading" ? (
+                      <NeuButton
+                        aria-label="Tutup notifikasi update"
+                        onClick={() => setUpdateDismissed(true)}
+                      >
+                        <X className="w-4 h-4" />
+                      </NeuButton>
+                    ) : null}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
 
             <div className="flex-1 flex flex-col xl:flex-row gap-4 min-w-0">
               <main className="flex-1 min-w-0 glass-panel p-6 overflow-x-hidden">

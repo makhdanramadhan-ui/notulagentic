@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Plus, Trash2, Wand2 } from "lucide-react";
+import { CheckCircle2, Download, Eye, EyeOff, Plus, RefreshCw, Trash2, Wand2 } from "lucide-react";
 import type { ProviderProfile } from "@notulagentic/shared";
 import { TRANSLATIONS } from "../i18n/translations";
 import { useUiStore } from "../store/uiStore";
-import type { ProviderPresetInfo } from "../vite-env";
+import type { ProviderPresetInfo, UpdateState } from "../vite-env";
 import { GlassPanel, NeuButton, NeuSegmented, NeuToggle } from "../components/ui/Primitives";
 
 export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
@@ -34,20 +34,24 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
 
   const load = useCallback(async () => {
-    const [p, saved, local] = await Promise.all([
+    const [p, saved, local, upd] = await Promise.all([
       window.notulagentic.getLlmPresets(),
       window.notulagentic.listProviders(),
-      window.notulagentic.detectLocalLlm()
+      window.notulagentic.detectLocalLlm(),
+      window.notulagentic.getUpdateState()
     ]);
     setPresets(p);
     setProviders(saved);
     setLocalDetected(local);
+    setUpdateState(upd);
   }, []);
 
   useEffect(() => {
     void load();
+    return window.notulagentic.onUpdateState(setUpdateState);
   }, [load]);
 
   function handlePresetChange(presetId: string) {
@@ -315,16 +319,84 @@ export function SettingsScreen({ onOpenWizard }: { onOpenWizard: () => void }) {
       ) : null}
 
       {tab === "about" ? (
-        <GlassPanel className="p-5 flex flex-col gap-2 text-[14px]">
-          <h2 className="text-[16px] font-semibold m-0">NotulAgentic v0.1.0</h2>
-          <p className="m-0">
-            Kode sumber NotulAgentic berlisensi <strong>MIT</strong>.
-          </p>
-          <p className="m-0" style={{ color: "var(--text-2)" }}>
-            Komponen n8n (v2.49.8) dibawa tanpa modifikasi di bawah n8n Sustainable Use License
-            v1.0. Lihat berkas THIRD_PARTY_NOTICES.md di repositori.
-          </p>
-        </GlassPanel>
+        <div className="flex flex-col gap-4">
+          <GlassPanel className="p-5 flex flex-col gap-3 text-[14px]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-semibold m-0">
+                  NotulAgentic v{updateState?.currentVersion ?? "0.1.0"}
+                </h2>
+                <p className="m-0 mt-1 text-[13px]" style={{ color: "var(--text-3)" }}>
+                  {updateState?.status === "checking"
+                    ? "Memeriksa pembaruan di GitHub Releases..."
+                    : updateState?.status === "available"
+                      ? `Versi baru v${updateState.latestVersion} tersedia.`
+                      : updateState?.status === "downloading"
+                        ? `Mengunduh v${updateState.latestVersion}... ${updateState.progress ?? 0}%`
+                        : updateState?.status === "downloaded"
+                          ? `v${updateState.latestVersion} siap dipasang.`
+                          : updateState?.status === "not-available"
+                            ? "Aplikasi sudah menggunakan versi terbaru."
+                            : updateState?.status === "error"
+                              ? `Gagal memeriksa pembaruan: ${updateState.error}`
+                              : "Pembaruan otomatis memeriksa GitHub Releases saat aplikasi dibuka."}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {updateState?.status === "available" ? (
+                  <NeuButton
+                    variant="primary"
+                    onClick={() => void window.notulagentic.downloadUpdate()}
+                  >
+                    <Download className="w-4 h-4" /> Unduh Update
+                  </NeuButton>
+                ) : updateState?.status === "downloaded" ? (
+                  <NeuButton
+                    variant="primary"
+                    onClick={() => void window.notulagentic.installUpdate()}
+                  >
+                    <RefreshCw className="w-4 h-4" /> Restart & Pasang
+                  </NeuButton>
+                ) : (
+                  <NeuButton
+                    disabled={
+                      updateState?.status === "checking" || updateState?.status === "downloading"
+                    }
+                    onClick={() => void window.notulagentic.checkForUpdates()}
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${updateState?.status === "checking" ? "animate-spin" : ""}`}
+                    />{" "}
+                    Cek Pembaruan
+                  </NeuButton>
+                )}
+              </div>
+            </div>
+
+            {updateState?.status === "downloading" ? (
+              <div
+                className="h-2 w-full rounded-full overflow-hidden"
+                style={{ background: "var(--bg)" }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-150"
+                  style={{ width: `${updateState.progress ?? 0}%`, background: "var(--accent)" }}
+                />
+              </div>
+            ) : null}
+          </GlassPanel>
+
+          <GlassPanel className="p-5 flex flex-col gap-2 text-[14px]">
+            <h2 className="text-[16px] font-semibold m-0">Lisensi</h2>
+            <p className="m-0">
+              Kode sumber NotulAgentic berlisensi <strong>MIT</strong>.
+            </p>
+            <p className="m-0" style={{ color: "var(--text-2)" }}>
+              Komponen n8n (v2.49.8) dibawa tanpa modifikasi di bawah n8n Sustainable Use License
+              v1.0. Lihat berkas THIRD_PARTY_NOTICES.md di repositori.
+            </p>
+          </GlassPanel>
+        </div>
       ) : null}
     </div>
   );

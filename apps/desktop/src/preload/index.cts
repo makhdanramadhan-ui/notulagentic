@@ -15,6 +15,27 @@ export interface DetectedFileInfo {
   sizeBytes: number;
 }
 
+export interface UpdateState {
+  status:
+    | "idle"
+    | "checking"
+    | "available"
+    | "not-available"
+    | "downloading"
+    | "downloaded"
+    | "error";
+  currentVersion: string;
+  latestVersion?: string;
+  releaseUrl?: string;
+  releaseNotes?: string;
+  downloadUrl?: string;
+  totalBytes?: number;
+  downloadedBytes?: number;
+  progress?: number;
+  downloadedPath?: string;
+  error?: string;
+}
+
 export interface NotulAgenticApi {
   getStatus: () => Promise<RuntimeStatus>;
   onStatus: (listener: (status: RuntimeStatus) => void) => () => void;
@@ -73,6 +94,11 @@ export interface NotulAgenticApi {
   deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
   getSetting: <T = unknown>(key: string) => Promise<T | null>;
   setSetting: (key: string, value: unknown) => Promise<boolean>;
+  getUpdateState: () => Promise<UpdateState>;
+  onUpdateState: (listener: (state: UpdateState) => void) => () => void;
+  checkForUpdates: () => Promise<UpdateState>;
+  downloadUpdate: () => Promise<UpdateState>;
+  installUpdate: () => Promise<boolean>;
 }
 
 const api: NotulAgenticApi = {
@@ -116,7 +142,18 @@ const api: NotulAgenticApi = {
   saveProvider: (payload) => ipcRenderer.invoke("providers:save", payload),
   deleteProvider: (id, apiKeyRef) => ipcRenderer.invoke("providers:delete", id, apiKeyRef),
   getSetting: (key) => ipcRenderer.invoke("settings:get", key),
-  setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value)
+  setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value),
+  getUpdateState: () => ipcRenderer.invoke("updater:state"),
+  onUpdateState: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state);
+    ipcRenderer.on("updater:state", wrapped);
+    return () => {
+      ipcRenderer.removeListener("updater:state", wrapped);
+    };
+  },
+  checkForUpdates: () => ipcRenderer.invoke("updater:check"),
+  downloadUpdate: () => ipcRenderer.invoke("updater:download"),
+  installUpdate: () => ipcRenderer.invoke("updater:install")
 };
 
 contextBridge.exposeInMainWorld("notulagentic", api);
