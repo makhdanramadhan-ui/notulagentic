@@ -19,24 +19,17 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-unix:
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            platform: linux
             artifact: "apps/desktop/release/NotulAgentic.AppImage"
           - os: macos-14
-            platform: mac-arm64
             artifact: "apps/desktop/release/NotulAgentic-mac-arm64.dmg"
           - os: macos-15-intel
-            platform: mac-x64
             artifact: "apps/desktop/release/NotulAgentic-mac-x64.dmg"
-          - os: windows-latest
-            platform: windows
-            artifact: "apps/desktop/release/NotulAgentic.exe"
-    if: matrix.platform != 'windows' || github.event_name != 'workflow_dispatch' || inputs.include_windows
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +59,47 @@ jobs:
           ARTIFACT_PATH: ${{ matrix.artifact }}
         shell: bash
         run: |
+          if [ ! -f "$ARTIFACT_PATH" ]; then
+            echo "Expected artifact not found: $ARTIFACT_PATH"
+            ls -la apps/desktop/release || true
+            exit 1
+          fi
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "NotulAgentic $RELEASE_TAG" --generate-notes || true
+          fi
+          gh release upload "$RELEASE_TAG" "$ARTIFACT_PATH" --clobber
+
+  build-windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.include_windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare bundled Node.js and n8n runtime
+        run: pnpm setup:runtime
+
+      - name: Build installer
+        run: node scripts/build-win.mjs
+
+      - name: Upload installer to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        shell: bash
+        run: |
+          ARTIFACT_PATH="apps/desktop/release/NotulAgentic.exe"
           if [ ! -f "$ARTIFACT_PATH" ]; then
             echo "Expected artifact not found: $ARTIFACT_PATH"
             ls -la apps/desktop/release || true
