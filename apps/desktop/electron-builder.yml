@@ -9,8 +9,8 @@ files:
   - package.json
 afterPack: ../../scripts/after-pack.cjs
 extraResources:
-  - from: ../../resources/bin/win32-x64
-    to: bin/win32-x64
+  - from: ../../resources/bin
+    to: bin
   - from: ../../workflows
     to: workflows
   - from: ../../resources/prompts
@@ -30,10 +30,15 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
 mac:
+  identity: null
+  category: public.app-category.productivity
+  artifactName: NotulAgentic-mac-${arch}.dmg
   target:
     - target: dmg
       arch: [arm64, x64]
 linux:
+  category: Utility
+  artifactName: NotulAgentic.AppImage
   target:
     - target: AppImage
       arch: [x64]

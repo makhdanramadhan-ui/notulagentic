@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { cpSync, existsSync, mkdirSync, rmSync } = require("node:fs");
+const { chmodSync, cpSync, existsSync, mkdirSync, rmSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
@@ -56,7 +56,15 @@ function copyTree(src, dest, extraExcludeDirs = []) {
 
 module.exports = async function afterPack(context) {
   const rootDir = path.resolve(__dirname, "..");
-  const resourcesOut = path.join(context.appOutDir, "resources");
+  const resourcesOut =
+    context.electronPlatformName === "darwin"
+      ? path.join(
+          context.appOutDir,
+          `${context.packager.appInfo.productFilename}.app`,
+          "Contents",
+          "Resources"
+        )
+      : path.join(context.appOutDir, "resources");
   const engineSrc = path.join(rootDir, "apps", "desktop", "build-resources", "engine");
   const engineDest = path.join(resourcesOut, "engine");
   const n8nSrc = path.join(rootDir, "resources", "n8n");
@@ -68,15 +76,19 @@ module.exports = async function afterPack(context) {
   console.log("afterPack: copying embedded n8n (with node_modules)...");
   copyTree(n8nSrc, n8nDest);
 
+  const n8nBinPath = path.join(n8nDest, "node_modules", "n8n", "bin", "n8n");
   const requiredFiles = [
     path.join(engineDest, "dist", "index.js"),
     path.join(engineDest, "node_modules", "fastify", "package.json"),
-    path.join(n8nDest, "node_modules", "n8n", "bin", "n8n")
+    n8nBinPath
   ];
   for (const filePath of requiredFiles) {
     if (!existsSync(filePath)) {
       throw new Error(`afterPack verification failed: missing ${filePath}`);
     }
+  }
+  if (process.platform !== "win32") {
+    chmodSync(n8nBinPath, 0o755);
   }
   console.log("afterPack: verified engine + n8n runtime bundles.");
 };

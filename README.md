@@ -13,7 +13,7 @@ NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsh
 
 ## Features
 
-Deterministic mode and OpenAI-compatible LLM mode are implemented for documents, spreadsheets, and WhatsApp exports. Meeting transcription is planned for M4.
+Deterministic mode and OpenAI-compatible LLM mode are supported for documents, spreadsheets, WhatsApp exports, and meeting audio/video recordings.
 
 | Input type | Without an LLM (shipped) | With an LLM (shipped) |
 |---|---|---|
@@ -76,7 +76,7 @@ For data files (XLSX and CSV), numbers are always computed without an LLM. Total
 
 ## Supported model providers
 
-Base URLs and provider presets are planned for M3. Free tiers and quotas are set by each provider and can change at any time.
+Free tiers and quotas are set by each provider and can change at any time.
 
 | Provider | Category |
 |---|---|
@@ -93,15 +93,21 @@ Base URLs and provider presets are planned for M3. Free tiers and quotas are set
 
 ## Installation
 
-### Windows (x64)
+Download the installer for your operating system from [GitHub Releases](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest):
 
-1. Download `NotulAgentic.exe` from [GitHub Releases](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest).
-2. Run the installer. Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
-3. Open **NotulAgentic** from the Start Menu or Desktop shortcut. On first launch, initial database and workflow setup takes about 20–30 seconds. Future releases are detected automatically inside the app with one-click download and install.
+| Platform | File | Direct Download |
+|---|---|---|
+| Windows (x64) | `NotulAgentic.exe` | [Download for Windows](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic.exe) |
+| macOS (Apple Silicon) | `NotulAgentic-mac-arm64.dmg` | [Download for macOS (arm64)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic-mac-arm64.dmg) |
+| macOS (Intel) | `NotulAgentic-mac-x64.dmg` | [Download for macOS (x64)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic-mac-x64.dmg) |
+| Linux (x64) | `NotulAgentic.AppImage` | [Download for Linux (AppImage)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic.AppImage) |
 
-### macOS and Linux
+### Platform notes
 
-Prebuilt `.dmg` and `.AppImage` installers are not yet published. You can run from source using the [Development](#development) steps below.
+- **Windows**: Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
+- **macOS**: Open the `.dmg`, drag **NotulAgentic** into Applications. If macOS Gatekeeper blocks the first launch on an unsigned app, run `xattr -cr /Applications/NotulAgentic.app` or right-click → **Open**.
+- **Linux**: Make the AppImage executable (`chmod +x NotulAgentic.AppImage`) and run `./NotulAgentic.AppImage`.
+- **First launch & updates**: Initial database and workflow setup takes about 20–30 seconds on first launch. Future releases are detected automatically inside the app with one-click download and install.
 
 ## Development
 
@@ -136,8 +142,6 @@ Run the desktop application locally:
 pnpm dev:desktop
 ```
 
-Track current progress in [PROGRESS.md](PROGRESS.md) and verified technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md).
-
 ## Evaluation
 
 Latest measured deterministic baseline report: [eval/reports/2026-11-28-fixtures-deterministic.md](eval/reports/2026-11-28-fixtures-deterministic.md).
@@ -160,7 +164,7 @@ Multi-model local and cloud comparison runs (2 local models + 2 cloud models) wi
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/PRD.md](docs/PRD.md), and [PROGRESS.md](PROGRESS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

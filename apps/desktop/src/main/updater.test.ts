@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppUpdater, compareSemver, selectWindowsExeAsset } from "./updater.js";
+import { AppUpdater, compareSemver, selectPlatformAsset } from "./updater.js";
 
 const tempDirs: string[] = [];
 
@@ -22,12 +22,18 @@ describe("updater helpers", () => {
     expect(compareSemver("v1.0.0", "0.9.9")).toBe(1);
   });
 
-  it("prefers NotulAgentic.exe over other .exe assets", () => {
-    const picked = selectWindowsExeAsset([
+  it("selects the matching installer asset for Windows, macOS, and Linux", () => {
+    const assets = [
       { name: "other.exe", browser_download_url: "https://example.com/o.exe", size: 10 },
-      { name: "NotulAgentic.exe", browser_download_url: "https://example.com/n.exe", size: 20 }
-    ]);
-    expect(picked?.name).toBe("NotulAgentic.exe");
+      { name: "NotulAgentic.exe", browser_download_url: "https://example.com/n.exe", size: 20 },
+      { name: "NotulAgentic-mac-arm64.dmg", browser_download_url: "https://example.com/arm.dmg", size: 30 },
+      { name: "NotulAgentic-mac-x64.dmg", browser_download_url: "https://example.com/x64.dmg", size: 30 },
+      { name: "NotulAgentic.AppImage", browser_download_url: "https://example.com/lin.AppImage", size: 40 }
+    ];
+    expect(selectPlatformAsset(assets, "win32", "x64")?.name).toBe("NotulAgentic.exe");
+    expect(selectPlatformAsset(assets, "darwin", "arm64")?.name).toBe("NotulAgentic-mac-arm64.dmg");
+    expect(selectPlatformAsset(assets, "darwin", "x64")?.name).toBe("NotulAgentic-mac-x64.dmg");
+    expect(selectPlatformAsset(assets, "linux", "x64")?.name).toBe("NotulAgentic.AppImage");
   });
 });
 

@@ -59,14 +59,22 @@ cpSync(path.join(sharedSrcDir, "package.json"), path.join(sharedDestDir, "packag
 cpSync(path.join(sharedSrcDir, "dist"), path.join(sharedDestDir, "dist"), { recursive: true });
 
 const dirOnly = process.argv.includes("--dir");
-console.log(dirOnly ? "3/3 Building unpacked Windows app (--dir)..." : "3/3 Building Windows NSIS installer (.exe)...");
+const platformFlag =
+  process.platform === "darwin" ? "--mac" : process.platform === "linux" ? "--linux" : "--win";
+const archFlag = process.arch === "arm64" ? "--arm64" : "--x64";
+
+console.log(
+  dirOnly
+    ? `3/3 Building unpacked app (${platformFlag} ${archFlag} --dir)...`
+    : `3/3 Building installer (${platformFlag} ${archFlag})...`
+);
 run(
   "pnpm",
   [
     "exec",
     "electron-builder",
-    "--win",
-    "--x64",
+    platformFlag,
+    archFlag,
     ...(dirOnly ? ["--dir"] : []),
     "--config",
     "electron-builder.yml"

@@ -1,4 +1,4 @@
-import { createWriteStream, existsSync, renameSync, rmSync, statSync } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, renameSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -55,10 +55,28 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-export function selectWindowsExeAsset(assets: GithubReleaseAsset[]): GithubReleaseAsset | null {
-  const exact = assets.find((a) => a.name.toLowerCase() === "notulagentic.exe");
-  if (exact) return exact;
-  return assets.find((a) => a.name.toLowerCase().endsWith(".exe")) ?? null;
+export function selectPlatformAsset(
+  assets: GithubReleaseAsset[],
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): GithubReleaseAsset | null {
+  if (platform === "win32") {
+    const exact = assets.find((a) => a.name.toLowerCase() === "notulagentic.exe");
+    if (exact) return exact;
+    return assets.find((a) => a.name.toLowerCase().endsWith(".exe")) ?? null;
+  }
+  if (platform === "darwin") {
+    const target = `notulagentic-mac-${arch}.dmg`;
+    const exact = assets.find((a) => a.name.toLowerCase() === target);
+    if (exact) return exact;
+    return assets.find((a) => a.name.toLowerCase().endsWith(".dmg")) ?? null;
+  }
+  if (platform === "linux") {
+    const exact = assets.find((a) => a.name.toLowerCase() === "notulagentic.appimage");
+    if (exact) return exact;
+    return assets.find((a) => a.name.toLowerCase().endsWith(".appimage")) ?? null;
+  }
+  return null;
 }
 
 export interface AppUpdaterOptions {
@@ -117,7 +135,7 @@ export class AppUpdater {
       }
       const release = (await res.json()) as GithubLatestRelease;
       const latestVersion = normalizeVersion(release.tag_name ?? "");
-      const asset = selectWindowsExeAsset(release.assets ?? []);
+      const asset = selectPlatformAsset(release.assets ?? []);
 
       if (asset && compareSemver(latestVersion, this.state.currentVersion) > 0) {
         return this.emit({
@@ -162,7 +180,13 @@ export class AppUpdater {
     const downloadUrl = this.state.downloadUrl;
     const targetVersion = this.state.latestVersion;
     const expectedBytes = this.state.totalBytes ?? 0;
-    const finalPath = path.join(this.downloadDir, `NotulAgentic-update-${targetVersion}.exe`);
+    const ext =
+      process.platform === "darwin"
+        ? ".dmg"
+        : process.platform === "linux"
+          ? ".AppImage"
+          : ".exe";
+    const finalPath = path.join(this.downloadDir, `NotulAgentic-update-${targetVersion}${ext}`);
     const partPath = `${finalPath}.part`;
 
     this.activeDownload = (async () => {
@@ -279,6 +303,13 @@ export class AppUpdater {
       return;
     }
 
+    if (process.platform === "darwin") {
+      const child = spawn("open", [installerPath], { detached: true, stdio: "ignore" });
+      child.unref();
+      return;
+    }
+
+    chmodSync(installerPath, 0o755);
     const child = spawn(installerPath, [], { detached: true, stdio: "ignore" });
     child.unref();
   }

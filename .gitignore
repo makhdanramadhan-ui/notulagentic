@@ -45,3 +45,8 @@ Desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Local internal notes
+docs/PRD.md
+docs/DECISIONS.md
+PROGRESS.md
