@@ -3,7 +3,15 @@ import type { JobRecord, Result, RuntimeStatus, SourceRef } from "@notulagentic/
 import type { Lang } from "../i18n/translations";
 import type { DetectedFileInfo } from "../vite-env";
 
-export type Screen = "home" | "ready" | "processing" | "result" | "history" | "workflow" | "settings";
+export type Screen =
+  | "home"
+  | "ready"
+  | "processing"
+  | "result"
+  | "history"
+  | "compare"
+  | "workflow"
+  | "settings";
 
 export interface ToastMessage {
   id: string;

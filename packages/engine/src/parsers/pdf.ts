@@ -6,7 +6,7 @@ import type { ParsedDocument, ParsedUnit } from "./types.js";
 const SCANNED_PDF_MIN_CHARS_PER_PAGE = 50;
 
 export async function parsePdfFile(filePath: string): Promise<ParsedDocument> {
-  const buffer = readFileSync(filePath);
+  const buffer = new Uint8Array(readFileSync(filePath));
   const pageTexts: string[] = [];
 
   await pdfParse(buffer, {

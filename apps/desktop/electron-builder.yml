@@ -1,0 +1,28 @@
+appId: io.github.makhdanramadhan.notulagentic
+productName: NotulAgentic
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../../packages/engine/dist
+    to: engine
+  - from: ../../workflows
+    to: workflows
+  - from: ../../resources/prompts
+    to: prompts
+  - from: ../../resources/models.json
+    to: models.json
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]

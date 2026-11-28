@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "baseline_pending_multi_model_eval",
+  "tiers": [
+    {
+      "id": "light",
+      "label": "Ringan",
+      "minRamGb": 8,
+      "ollamaModel": "qwen2.5:3b",
+      "notes": "Cocok untuk laptop RAM 8 GB."
+    },
+    {
+      "id": "balanced",
+      "label": "Seimbang",
+      "minRamGb": 16,
+      "ollamaModel": "qwen2.5:7b",
+      "notes": "Kualitas baik untuk bahasa Indonesia & Inggris di RAM 16 GB."
+    },
+    {
+      "id": "best",
+      "label": "Terbaik",
+      "minRamGb": 32,
+      "ollamaModel": "qwen2.5:14b",
+      "notes": "Untuk perangkat RAM 32 GB atau GPU khusus."
+    }
+  ]
+}

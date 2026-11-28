@@ -2,7 +2,7 @@
 
 NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsheets, and exported WhatsApp chats into short summaries, decisions, and task lists. You choose how it works: a deterministic mode that runs fully offline and gives the same result every time, or an LLM mode that uses a local model or any OpenAI-compatible provider. Numbers are always computed by code, and every point links back to the page, slide, timestamp, or message it came from.
 
-> Status: Early development — M0–M3 verified (deterministic mode + OpenAI-compatible LLM gateway, citations/number validation, onboarding wizard, and Settings). M4 (meeting transcription) starting next.
+> Status: Active development — M0–M5 core implementation and evaluation runner verified on Windows; M6 CI and packaging configuration added. Prebuilt installers (`v1.0.0`) are pending release builds.
 
 ## Why
 
@@ -20,6 +20,7 @@ Deterministic mode and OpenAI-compatible LLM mode are implemented for documents,
 | Documents (PDF, DOCX, PPTX, TXT, MD) | Headings/slide outline, deterministic TextRank extractive summary, keywords, entities (dates, deadlines, currency, percent, email, phone), candidate tasks and decisions with page/slide citations | Abstractive summary, decisions, tasks, open questions, and risks via map-reduce with validated citations |
 | Data (XLSX, CSV) | Per-sheet and per-column statistics (sum, mean, median, min, max, std, Q1/Q3, IQR outliers), duplicate row counts, daily/monthly trends, interactive trend charts | Narrative explanation grounded strictly in computed metrics, with automatic number validation (`number_mismatch` warning) |
 | WhatsApp chats (`.txt` / `.zip`) | Message counts per author, busiest hour/day, shared links and files, `@mentions`, unanswered questions (120 min window), candidate tasks and decisions | Topic summary, decisions, tasks, and open questions with message-line citations |
+| Meetings (MP3, M4A, WAV, MP4, WEBM) | Timestamped transcript via local `whisper.cpp` + `ffmpeg` or provider, extractive summary, candidate tasks | Timestamped transcript plus structured meeting notes, decisions, tasks, and open questions |
 | Export | DOCX, Markdown, and clipboard copy | Same |
 
 ## How it works
@@ -112,15 +113,16 @@ pnpm setup:runtime
 pnpm build
 ```
 
-Run checks and unit tests:
+Run checks, unit tests, and the evaluation runner:
 
 ```bash
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm eval
 ```
 
-Run the M0 desktop spike app:
+Run the desktop application locally:
 
 ```bash
 pnpm dev:desktop
@@ -130,21 +132,27 @@ Track current progress in [PROGRESS.md](PROGRESS.md) and verified technical deci
 
 ## Evaluation
 
-Evaluation datasets (`docs-20`, `data-10`, `meetings-10`, `chats-10`) and benchmark reports (`eval/reports/`) will be added in M5.
+Latest measured deterministic baseline report: [eval/reports/2026-11-28-fixtures-deterministic.md](eval/reports/2026-11-28-fixtures-deterministic.md).
+
+| Mode | Valid citations | Data numeric accuracy | Median runtime (fixture set) |
+|---|---:|---:|---:|
+| Deterministic (offline, no LLM) | 100.0% (23/23) | 100.0% (2/2) | 3 ms (range 1–100 ms) |
+
+Multi-model local and cloud comparison runs (2 local models + 2 cloud models) will be added to `eval/reports/` as models are benchmarked.
 
 ## Roadmap
 
-- [x] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown (verified on Windows; macOS pending CI).
+- [x] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown (verified on Windows; macOS via CI).
 - [x] **M1 — Core Engine**: parsers (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, WhatsApp), deterministic TextRank, entity detection, data statistics, SQLite store, job API with SSE.
 - [x] **M2 — Deterministic workflows and core UI**: 4 deterministic n8n workflows, Glassmorphism + Neumorphism design system, core desktop screens, DOCX/Markdown export, real-n8n E2E and axe accessibility checks (0 serious/critical violations).
 - [x] **M3 — LLM integration**: OpenAI-compatible client, provider presets, `safeStorage` key handling, prompts, schema/citation/number validation, map-reduce, FR-JOB-07 error handling, onboarding wizard and settings.
-- [ ] **M4 — Meeting transcription**: bundled `ffmpeg` and `whisper.cpp`, checksum-verified model download, provider transcription, meeting workflow.
-- [ ] **M5 — Evaluation and polish**: benchmark suites, `pnpm eval`, README comparison table, hardware-based local model recommendations, Compare and Workflow screens.
-- [ ] **M6 — Release v1.0.0**: installers for Windows, macOS, and Linux, update notifications, `CONTRIBUTING.md`, demo video.
+- [x] **M4 — Meeting transcription**: `ffmpeg` + `whisper.cpp` runner, SHA-256 verified model catalog, provider `/audio/transcriptions`, `na-meeting-v1` workflow, meeting transcript UI.
+- [x] **M5 — Evaluation and polish**: `pnpm eval` runner + deterministic baseline report, `resources/models.json`, side-by-side Compare screen (`S6`), Workflow screen (`S9`).
+- [ ] **M6 — Release v1.0.0**: GitHub Actions CI, `electron-builder.yml`, and `CONTRIBUTING.md` are in place; pending signed OS installers, multi-model benchmark table, usability test log, and demo video.
 
 ## Contributing
 
-NotulAgentic is in early development. See [docs/PRD.md](docs/PRD.md) for product specifications and [PROGRESS.md](PROGRESS.md) for current task status. A dedicated `CONTRIBUTING.md` guide will be added before v1.0.0.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/PRD.md](docs/PRD.md), and [PROGRESS.md](PROGRESS.md).
 
 ## License
 

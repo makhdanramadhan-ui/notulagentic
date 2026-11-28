@@ -17,7 +17,7 @@ declare module "pdf-parse/lib/pdf-parse.js" {
     text: string;
   }
   export default function pdfParse(
-    dataBuffer: Buffer,
+    dataBuffer: Buffer | Uint8Array,
     options?: PdfParseOptions
   ): Promise<PdfParseResult>;
 }

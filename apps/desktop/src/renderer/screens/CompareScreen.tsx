@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import type { JobRecord, Result } from "@notulagentic/shared";
+import { GlassPanel, ModeBadge } from "../components/ui/Primitives";
+
+export function CompareScreen() {
+  const [jobs, setJobs] = useState<JobRecord[]>([]);
+  const [leftId, setLeftId] = useState("");
+  const [rightId, setRightId] = useState("");
+  const [leftData, setLeftData] = useState<{ job: JobRecord; result: Result | null } | null>(null);
+  const [rightData, setRightData] = useState<{ job: JobRecord; result: Result | null } | null>(null);
+
+  useEffect(() => {
+    void window.notulagentic.listJobs({ status: "completed" }).then((list) => {
+      setJobs(list);
+      if (list[0]) setLeftId(list[0].id);
+      if (list[1]) setRightId(list[1].id);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!leftId) {
+      setLeftData(null);
+      return;
+    }
+    void window.notulagentic.getJob(leftId).then(setLeftData);
+  }, [leftId]);
+
+  useEffect(() => {
+    if (!rightId) {
+      setRightData(null);
+      return;
+    }
+    void window.notulagentic.getJob(rightId).then(setRightData);
+  }, [rightId]);
+
+  const getPoints = (res: Result | null) =>
+    (res?.summary?.length ? res.summary : res?.extractive ?? []).map((p) => p.text);
+
+  const leftPoints = getPoints(leftData?.result ?? null);
+  const rightPoints = getPoints(rightData?.result ?? null);
+  const leftSet = new Set(leftPoints);
+  const rightSet = new Set(rightPoints);
+
+  const renderColumn = (
+    label: string,
+    selectedId: string,
+    onChange: (id: string) => void,
+    data: { job: JobRecord; result: Result | null } | null,
+    points: string[],
+    otherSet: Set<string>
+  ) => (
+    <GlassPanel className="p-5 flex flex-col gap-4">
+      <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-3)" }}>
+        {label}
+        <select
+          value={selectedId}
+          onChange={(e) => onChange(e.target.value)}
+          className="neu-inset px-3 py-2 text-[14px] min-h-[40px]"
+        >
+          <option value="">— Pilih hasil —</option>
+          {jobs.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.fileName} ({j.mode.kind === "deterministic" ? "Tanpa LLM" : j.mode.model})
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {data?.result ? (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <ModeBadge mode={data.result.mode} />
+            <span className="font-mono-num text-[12px]" style={{ color: "var(--text-3)" }}>
+              {(data.result.durationMs / 1000).toFixed(2)}s
+            </span>
+          </div>
+
+          <ul className="list-none p-0 m-0 flex flex-col gap-2 text-[14px]">
+            {points.map((txt, idx) => {
+              const uniqueHere = !otherSet.has(txt);
+              return (
+                <li
+                  key={idx}
+                  className="p-3 rounded-[12px] border"
+                  style={{
+                    background: uniqueHere ? "var(--warn-bg)" : "var(--bg)",
+                    borderColor: uniqueHere ? "var(--warn)" : "var(--border)"
+                  }}
+                >
+                  {txt}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="text-[13px] m-0" style={{ color: "var(--text-3)" }}>
+          Pilih hasil yang sudah selesai untuk dibandingkan.
+        </p>
+      )}
+    </GlassPanel>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-[22px] font-bold m-0">Bandingkan Hasil</h1>
+        <p className="text-[14px] m-0 mt-1" style={{ color: "var(--text-2)" }}>
+          Bandingkan dua hasil berdampingan (mis. Tanpa LLM vs LLM). Baris yang hanya muncul di satu
+          sisi ditandai kuning.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {renderColumn("Hasil Kiri", leftId, setLeftId, leftData, leftPoints, rightSet)}
+        {renderColumn("Hasil Kanan", rightId, setRightId, rightData, rightPoints, leftSet)}
+      </div>
+    </div>
+  );
+}
