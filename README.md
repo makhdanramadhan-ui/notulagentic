@@ -2,7 +2,7 @@
 
 NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsheets, and exported WhatsApp chats into short summaries, decisions, and task lists. You choose how it works: a deterministic mode that runs fully offline and gives the same result every time, or an LLM mode that uses a local model or any OpenAI-compatible provider. Numbers are always computed by code, and every point links back to the page, slide, timestamp, or message it came from.
 
-> Status: Early development — M0 (repository setup and embedded n8n spike) in progress. Not ready for use.
+> Status: Early development — M0 (embedded n8n spike) verified on Windows; M1 (core Engine) starting next. Not ready for end users.
 
 ## Why
 
@@ -95,14 +95,31 @@ Prerequisites:
 - pnpm 10 or newer
 - Git
 
-Clone the repository:
+Clone the repository and install dependencies:
 
 ```bash
 git clone https://github.com/makhdanramadhan-ui/notulagentic.git
 cd notulagentic
+pnpm install
+pnpm setup:runtime
+pnpm build
 ```
 
-Workspace packages and scripts (`pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm test`) will be added during M0. Track current status in [PROGRESS.md](PROGRESS.md).
+Run checks and unit tests:
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+Run the M0 desktop spike app:
+
+```bash
+pnpm dev:desktop
+```
+
+Track current progress in [PROGRESS.md](PROGRESS.md) and verified technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Evaluation
 
@@ -110,7 +127,7 @@ Evaluation datasets (`docs-20`, `data-10`, `meetings-10`, `chats-10`) and benchm
 
 ## Roadmap
 
-- [ ] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown.
+- [x] **M0 — Repository and embedded n8n spike**: public repo and README, Electron launching bundled Node 24 + n8n + hello Engine, CLI workflow import and publish, authenticated webhook round-trip, clean shutdown (verified on Windows; macOS pending CI).
 - [ ] **M1 — Core Engine**: parsers (PDF, DOCX, PPTX, TXT, MD, CSV, XLSX, WhatsApp), deterministic TextRank, entity detection, data statistics, SQLite store, job API with SSE.
 - [ ] **M2 — Deterministic workflows and core UI**: 4 deterministic n8n workflows, design system, core desktop screens, Playwright E2E and axe accessibility checks.
 - [ ] **M3 — LLM integration**: OpenAI-compatible client, provider presets, `safeStorage` key handling, prompts, schema/citation/number validation, map-reduce, onboarding wizard and settings.
@@ -124,4 +141,4 @@ NotulAgentic is in early development. See [docs/PRD.md](docs/PRD.md) for product
 
 ## License
 
-NotulAgentic source code is licensed under the [MIT License](LICENSE). The bundled n8n component is distributed unmodified under the n8n Sustainable Use License. Third-party license notices (`THIRD_PARTY_NOTICES.md`) will be included when bundled binaries and packages are added.
+NotulAgentic source code is licensed under the [MIT License](LICENSE). The bundled n8n component is distributed unmodified under the n8n Sustainable Use License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
