@@ -25,7 +25,7 @@ Sumber kebenaran: [docs/PRD.md](docs/PRD.md). Keputusan teknis & hasil `[VERIFIK
 | 2026-11-28 | Kerangka awal repo & README | `7f9fb5a` | Cek kata terlarang README §21.5 -> PASS (exit 0) |
 | 2026-11-28 | Spike M0 embedded n8n + Electron + DECISIONS | `ad872ec`, `fd06672` | `pnpm build/typecheck/lint/test` -> exit 0; `verify-m0-spike.mjs` -> exit 0; `verify-m0-electron.mjs` -> exit 0 |
 | 2026-11-28 | M1 Engine dasar | `15a3789`, `3be7ca7` | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 24 passed (exit 0) |
-| 2026-11-28 | M2 Workflow tanpa LLM + UI inti + ekspor + axe | (commit berikutnya) | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 26 passed (exit 0); `verify-axe-ui.mjs` -> exit 0 (0 serious/critical); `verify-m2-e2e.mjs` -> exit 0 |
+| 2026-11-28 | M2 Workflow tanpa LLM + UI inti + ekspor + axe | `10ec3a3` | `pnpm build/typecheck/lint` -> exit 0; `pnpm test` -> 26 passed (exit 0); `verify-axe-ui.mjs` -> exit 0 (0 serious/critical); `verify-m2-e2e.mjs` -> exit 0 |
 
 ## Langkah berikutnya (M3 — LLM)
 
