@@ -14,6 +14,7 @@ import { buildDeterministicResult } from "../analyze/index.js";
 import { enrichResultWithLlm } from "../llm/pipeline.js";
 import { detectFile, parseFile, type ParsedInput } from "../parsers/index.js";
 import type { EngineStore } from "../store/database.js";
+import { transcribeAudioFile, type TranscriptionConfig } from "../transcribe/transcriber.js";
 
 export class JobCancelledError extends Error {
   constructor(jobId: string) {
@@ -141,7 +142,24 @@ export class JobCoordinator {
     });
     this.emit(jobId, "running", "parsing", `Membaca ${job.fileName}...`, 20);
 
-    const { parsed } = await parseFile(job.filePath, job.inputType);
+    let parsed: ParsedInput;
+    if (job.inputType === "meeting") {
+      const cfg = this.store.getSetting<TranscriptionConfig>("transcription") ?? { mode: "off" };
+      const providerKey = cfg.mode === "provider" ? this.getApiKey("transcription-key") : undefined;
+      const segments = await transcribeAudioFile(job.filePath, {
+        ...cfg,
+        providerApiKey: cfg.providerApiKey ?? providerKey
+      });
+      parsed = {
+        kind: "meeting",
+        format: path.extname(job.filePath).slice(1) || "audio",
+        segments,
+        warnings: []
+      };
+    } else {
+      const res = await parseFile(job.filePath, job.inputType);
+      parsed = res.parsed;
+    }
     this.assertNotCancelled(jobId);
 
     const state = this.runtime.get(jobId) ?? { startedAt: Date.now() };
@@ -153,7 +171,9 @@ export class JobCoordinator {
         ? parsed.units.length
         : parsed.kind === "data"
           ? parsed.sheets.reduce((sum, s) => sum + s.rows.length, 0)
-          : parsed.messages.length;
+          : parsed.kind === "meeting"
+            ? parsed.segments.length
+            : parsed.messages.length;
 
     return { inputType: parsed.kind, unitCount };
   }

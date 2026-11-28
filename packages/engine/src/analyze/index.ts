@@ -55,6 +55,37 @@ export function buildDeterministicResult(params: {
     };
   }
 
+  if (parsed.kind === "meeting") {
+    const units = parsed.segments.map((seg, idx) => ({
+      id: `t-${idx + 1}`,
+      text: seg.text,
+      ref: {
+        kind: "time" as const,
+        startSec: seg.startSec,
+        endSec: seg.endSec,
+        quote: seg.text.slice(0, 220)
+      }
+    }));
+    const tr = runTextRank(units);
+    const entities = extractEntities(units);
+    const { tasks, decisions } = extractDeterministicCandidates(units);
+    return {
+      jobId,
+      inputType: "meeting",
+      mode,
+      createdAt,
+      durationMs,
+      language: tr.language,
+      extractive: tr.extractive,
+      keywords: tr.keywords,
+      entities,
+      tasks,
+      decisions,
+      transcript: parsed.segments,
+      warnings: [...parsed.warnings]
+    };
+  }
+
   const chat = analyzeChat(parsed);
   return {
     jobId,

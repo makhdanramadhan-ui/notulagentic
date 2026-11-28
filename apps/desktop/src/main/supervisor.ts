@@ -19,10 +19,11 @@ const PUBLISH_WORKFLOW_IDS = [
   "na-hello-v1",
   "na-document-v1",
   "na-data-v1",
-  "na-chat-v1"
+  "na-chat-v1",
+  "na-meeting-v1"
 ] as const;
 
-const WORKFLOW_BUNDLE_VERSION = "m3-v1";
+const WORKFLOW_BUNDLE_VERSION = "m4-v1";
 
 export interface OwnerCredentials {
   email: string;

@@ -1,4 +1,4 @@
-import type { InputType, OutlineItem, SourceRef } from "@notulagentic/shared";
+import type { InputType, OutlineItem, SourceRef, TranscriptSegment } from "@notulagentic/shared";
 
 export interface ParsedUnit {
   id: string;
@@ -46,7 +46,14 @@ export interface ParsedChat {
   warnings: string[];
 }
 
-export type ParsedInput = ParsedDocument | ParsedData | ParsedChat;
+export interface ParsedMeeting {
+  kind: "meeting";
+  format: string;
+  segments: TranscriptSegment[];
+  warnings: string[];
+}
+
+export type ParsedInput = ParsedDocument | ParsedData | ParsedChat | ParsedMeeting;
 
 export interface DetectedFile {
   inputType: InputType;

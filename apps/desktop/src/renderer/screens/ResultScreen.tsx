@@ -337,6 +337,43 @@ export function ResultScreen() {
         </>
       ) : null}
 
+      {activeResult.inputType === "meeting" ? (
+        <GlassPanel className="p-5 flex flex-col gap-6">
+          <div>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">Notulen & Ringkasan</h2>
+            {renderPoints(
+              activeResult.summary?.length ? activeResult.summary : activeResult.extractive ?? []
+            )}
+          </div>
+          <div>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">Daftar Tugas</h2>
+            <TaskTable
+              tasks={activeResult.tasks ?? []}
+              onToggle={(id, done) => void handleToggleTask(id, done)}
+              onSelectSource={setSelectedSource}
+            />
+          </div>
+          <div>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">Keputusan</h2>
+            {renderPoints(activeResult.decisions ?? [])}
+          </div>
+          <div>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">Transkrip</h2>
+            <ul className="list-none p-0 m-0 flex flex-col gap-2 text-[14px]">
+              {(activeResult.transcript ?? []).map((seg, idx) => (
+                <li key={idx} className="flex items-start gap-3 py-1.5 border-b" style={{ borderColor: "var(--border)" }}>
+                  <SourceChip
+                    sourceRef={{ kind: "time", startSec: seg.startSec, endSec: seg.endSec, quote: seg.text }}
+                    onSelect={setSelectedSource}
+                  />
+                  <span>{seg.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </GlassPanel>
+      ) : null}
+
       {activeResult.inputType === "chat" && activeResult.chatStats ? (
         <>
           <NeuSegmented

@@ -90,6 +90,18 @@ export async function enrichResultWithLlm(opts: LlmEnrichOptions): Promise<Resul
   if (parsed.kind === "document") {
     units = parsed.units;
     mapTask = "doc.map";
+  } else if (parsed.kind === "meeting") {
+    units = parsed.segments.map((seg, idx) => ({
+      id: `t-${idx + 1}`,
+      text: seg.text,
+      ref: {
+        kind: "time",
+        startSec: seg.startSec,
+        endSec: seg.endSec,
+        quote: seg.text.slice(0, 220)
+      }
+    }));
+    mapTask = "meeting.reduce";
   } else if (parsed.kind === "chat") {
     units = parsed.messages.map((m) => ({
       id: `c${m.line}`,
