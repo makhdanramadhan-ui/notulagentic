@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import type {
-  ModelChoice,
-  ProviderModel,
-  ProviderProfile,
-  ReasoningEffort
+import {
+  effortLevelsForModel,
+  type ModelChoice,
+  type ProviderModel,
+  type ProviderProfile,
+  type ReasoningEffort
 } from "@notulagentic/shared";
 import { useText } from "../i18n/useText";
 import { errorText } from "../lib/errorText";
 import { NeuButton } from "./ui/Primitives";
+import { ComboInput, Select, type SelectOption } from "./ui/Select";
 
 const catalogCache = new Map<string, Promise<ProviderModel[]>>();
 
@@ -23,14 +25,18 @@ export function loadModelCatalog(profileId: string, refresh = false): Promise<Pr
   return pending;
 }
 
-export const EFFORT_LEVELS: ReasoningEffort[] = [
-  "none",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh"
-];
+const DEFAULT_EFFORT = "default";
+const NO_PROVIDER = "";
+
+type EffortValue = ReasoningEffort | typeof DEFAULT_EFFORT;
+
+export function modelOptions(models: ProviderModel[]): SelectOption[] {
+  return models.map((m) => ({
+    value: m.id,
+    label: m.id,
+    hint: m.contextWindow ? formatTokens(m.contextWindow) : undefined
+  }));
+}
 
 export function formatTokens(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value % 1_000_000 === 0 ? 0 : 1)}M`;
@@ -69,28 +75,39 @@ export function useModelCatalog(profileId: string | undefined) {
 }
 
 export function EffortSelect({
+  model,
   value,
   onChange,
-  className = ""
+  disabled = false
 }: {
+  model: string;
   value: ReasoningEffort | undefined;
   onChange: (next: ReasoningEffort | undefined) => void;
-  className?: string;
+  disabled?: boolean;
 }) {
   const tr = useText();
+  const levels = effortLevelsForModel(model);
+  const supported = levels.length > 0;
+
+  useEffect(() => {
+    if (value && !levels.includes(value)) onChange(undefined);
+  }, [levels, value, onChange]);
+
   return (
-    <select
-      value={value ?? ""}
-      onChange={(e) => onChange((e.target.value || undefined) as ReasoningEffort | undefined)}
-      className={`neu-inset px-3 py-2 min-h-[40px] text-[14px] ${className}`}
-    >
-      <option value="">{tr("Bawaan model", "Model default")}</option>
-      {EFFORT_LEVELS.map((level) => (
-        <option key={level} value={level}>
-          {level}
-        </option>
-      ))}
-    </select>
+    <Select<EffortValue>
+      value={value ?? DEFAULT_EFFORT}
+      disabled={disabled || !supported}
+      onChange={(next) => onChange(next === DEFAULT_EFFORT ? undefined : next)}
+      options={[
+        {
+          value: DEFAULT_EFFORT,
+          label: supported
+            ? tr("Bawaan model", "Model default")
+            : tr("Tidak didukung model ini", "Not supported by this model")
+        },
+        ...levels.map((level) => ({ value: level, label: level }))
+      ]}
+    />
   );
 }
 
@@ -106,35 +123,37 @@ export function ModelPicker({
   allowNone?: boolean;
 }) {
   const tr = useText();
-  const listId = useId();
   const profile = providers.find((p) => p.id === value?.profileId);
   const { models, loading, error, reload } = useModelCatalog(profile?.id);
   const known = models.find((m) => m.id === value?.model);
+  const setEffort = useCallback(
+    (effort: ReasoningEffort | undefined) => {
+      if (value) onChange({ ...value, effort });
+    },
+    [value, onChange]
+  );
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)] gap-2.5">
       <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-3)" }}>
         {tr("Provider", "Provider")}
-        <select
-          value={value?.profileId ?? ""}
-          onChange={(e) => {
-            const next = providers.find((p) => p.id === e.target.value);
+        <Select
+          value={value?.profileId ?? NO_PROVIDER}
+          onChange={(id) => {
+            const next = providers.find((p) => p.id === id);
             onChange(
               next
                 ? { profileId: next.id, model: next.defaultModel, effort: next.defaultEffort }
                 : null
             );
           }}
-          className="neu-inset px-3 py-2 min-h-[40px] text-[14px]"
-          style={{ color: "var(--text)" }}
-        >
-          {allowNone || !value ? <option value="">{tr("Tanpa LLM", "Without LLM")}</option> : null}
-          {providers.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            ...(allowNone || !value
+              ? [{ value: NO_PROVIDER, label: tr("Tanpa LLM", "Without LLM") }]
+              : []),
+            ...providers.map((p) => ({ value: p.id, label: p.label, hint: p.defaultModel }))
+          ]}
+        />
       </label>
 
       <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-3)" }}>
@@ -149,14 +168,13 @@ export function ModelPicker({
           </span>
         </span>
         <div className="flex gap-1.5">
-          <input
-            list={listId}
+          <ComboInput
             disabled={!profile}
             value={value?.model ?? ""}
-            onChange={(e) => value && onChange({ ...value, model: e.target.value })}
+            onChange={(model) => value && onChange({ ...value, model })}
+            options={modelOptions(models)}
             placeholder={tr("Ketik atau pilih model", "Type or pick a model")}
-            className="neu-inset px-3 py-2 min-h-[40px] flex-1 min-w-0 font-mono-num text-[13px]"
-            style={{ color: "var(--text)" }}
+            mono
           />
           <NeuButton
             aria-label={tr("Muat ulang daftar model", "Reload model list")}
@@ -166,13 +184,6 @@ export function ModelPicker({
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </NeuButton>
         </div>
-        <datalist id={listId}>
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.contextWindow ? `${formatTokens(m.contextWindow)} context` : undefined}
-            </option>
-          ))}
-        </datalist>
         {error ? (
           <span style={{ color: "var(--danger)" }}>{error}</span>
         ) : known?.contextWindow ? (
@@ -188,9 +199,10 @@ export function ModelPicker({
       <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-3)" }}>
         {tr("Effort (reasoning)", "Reasoning effort")}
         <EffortSelect
+          model={value?.model ?? ""}
           value={value?.effort}
-          onChange={(effort) => value && onChange({ ...value, effort })}
-          className={!profile ? "opacity-50 pointer-events-none" : ""}
+          onChange={setEffort}
+          disabled={!profile}
         />
       </label>
     </div>

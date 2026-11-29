@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { JobRecord, Result } from "@notulagentic/shared";
 import { GlassPanel, ModeBadge } from "../components/ui/Primitives";
+import { Select } from "../components/ui/Select";
 import { useText } from "../i18n/useText";
 
 export function CompareScreen() {
@@ -54,19 +55,22 @@ export function CompareScreen() {
     <GlassPanel className="p-5 flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-[12px]" style={{ color: "var(--text-3)" }}>
         {label}
-        <select
-          value={selectedId}
-          onChange={(e) => onChange(e.target.value)}
-          className="neu-inset px-3 py-2 text-[14px] min-h-[40px]"
-        >
-          <option value="">{tr("— Pilih hasil —", "— Choose a result —")}</option>
-          {jobs.map((j) => (
-            <option key={j.id} value={j.id}>
-              {j.fileName} (
-              {j.mode.kind === "deterministic" ? tr("Tanpa LLM", "Without LLM") : j.mode.model})
-            </option>
-          ))}
-        </select>
+        <Select
+          value={selectedId || undefined}
+          onChange={onChange}
+          searchable
+          disabled={jobs.length === 0}
+          placeholder={
+            jobs.length === 0
+              ? tr("Belum ada hasil. Proses file dulu di Beranda.", "No results yet. Process a file on Home first.")
+              : tr("Pilih hasil", "Choose a result")
+          }
+          options={jobs.map((j) => ({
+            value: j.id,
+            label: j.fileName,
+            hint: j.mode.kind === "deterministic" ? tr("Tanpa LLM", "Without LLM") : j.mode.model
+          }))}
+        />
       </label>
 
       {data?.result ? (

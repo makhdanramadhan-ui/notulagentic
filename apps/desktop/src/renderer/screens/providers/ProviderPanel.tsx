@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   Download,
@@ -17,7 +17,8 @@ import type {
   ProviderProfile,
   ReasoningEffort
 } from "@notulagentic/shared";
-import { EffortSelect, formatTokens, loadModelCatalog } from "../../components/ModelPicker";
+import { EffortSelect, loadModelCatalog, modelOptions } from "../../components/ModelPicker";
+import { ComboInput, Select } from "../../components/ui/Select";
 import { GlassPanel, NeuButton } from "../../components/ui/Primitives";
 import { useText } from "../../i18n/useText";
 import { errorText } from "../../lib/errorText";
@@ -67,7 +68,6 @@ export function ProviderPanel({
   const tr = useText();
   const lang = useUiStore((s) => s.lang);
   const pushToast = useUiStore((s) => s.pushToast);
-  const listId = useId();
   const [form, setForm] = useState<FormState | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [models, setModels] = useState<ProviderModel[]>([]);
@@ -90,9 +90,7 @@ export function ProviderPanel({
       .catch(() => setLocal(null));
   }, []);
 
-  if (!form) return null;
-  const preset = presets.find((p) => p.id === form.preset);
-  const guide = PROVIDER_GUIDES[form.preset];
+  const preset = presets.find((p) => p.id === form?.preset);
   const categoryLabel: Record<ProviderPresetInfo["category"], string> = {
     local: tr("Lokal (data tetap di laptop)", "Local (data stays on your laptop)"),
     router: tr("Router (banyak provider lewat satu key)", "Router (many providers, one key)"),
@@ -101,10 +99,14 @@ export function ProviderPanel({
     custom: tr("Lainnya", "Other")
   };
 
-  function update(patch: Partial<FormState>) {
+  const update = useCallback((patch: Partial<FormState>) => {
     setForm((prev) => (prev ? { ...prev, ...patch } : prev));
     setStatus(null);
-  }
+  }, []);
+  const setEffort = useCallback(
+    (effort: ReasoningEffort | undefined) => update({ effort }),
+    [update]
+  );
 
   function choosePreset(id: PresetId) {
     const next = presets.find((p) => p.id === id);
@@ -128,6 +130,9 @@ export function ProviderPanel({
     setModels([]);
     setStatus(null);
   }
+
+  if (!form) return null;
+  const guide = PROVIDER_GUIDES[form.preset];
 
   async function fetchModels() {
     if (!form) return;
@@ -231,32 +236,71 @@ export function ProviderPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {local ? (
-        <GlassPanel className="p-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
-          <span>
-            Ollama:{" "}
-            <strong>
+      <GlassPanel className="p-4 flex flex-col gap-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="w-2 h-2 rounded-full"
+            style={{ background: providers.length > 0 ? "var(--accent-2)" : "var(--text-3)" }}
+          />
+          <strong>
+            {providers.length > 0
+              ? tr(
+                  `${providers.length} provider tersambung`,
+                  `${providers.length} provider${providers.length > 1 ? "s" : ""} connected`
+                )
+              : tr("Belum ada provider tersambung", "No provider connected yet")}
+          </strong>
+        </div>
+        {providers.length > 0 ? (
+          <ul className="list-none p-0 m-0 flex flex-wrap gap-2">
+            {providers.map((p) => (
+              <li
+                key={p.id}
+                className="px-3 py-1.5 rounded-full border flex items-center gap-1.5"
+                style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+              >
+                <span className="font-medium">{p.label}</span>
+                <span className="font-mono-num text-[12px]" style={{ color: "var(--text-3)" }}>
+                  {p.defaultModel}
+                  {p.defaultEffort ? ` · ${p.defaultEffort}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0" style={{ color: "var(--text-3)" }}>
+            {tr(
+              "Pilih provider di bawah, ikuti langkahnya, lalu tekan Simpan provider.",
+              "Pick a provider below, follow the steps, then press Save provider."
+            )}
+          </p>
+        )}
+        {local ? (
+          <div
+            className="flex flex-wrap gap-x-5 gap-y-1 text-[12px]"
+            style={{ color: "var(--text-3)" }}
+          >
+            <span>
+              Ollama:{" "}
               {local.ollama.available
                 ? tr(
                     `aktif, ${local.ollama.models.length} model`,
                     `running, ${local.ollama.models.length} models`
                   )
                 : tr("tidak terdeteksi", "not detected")}
-            </strong>
-          </span>
-          <span>
-            LM Studio:{" "}
-            <strong>
+            </span>
+            <span>
+              LM Studio:{" "}
               {local.lmstudio.available
                 ? tr(
                     `aktif, ${local.lmstudio.models.length} model`,
                     `running, ${local.lmstudio.models.length} models`
                   )
                 : tr("tidak terdeteksi", "not detected")}
-            </strong>
-          </span>
-        </GlassPanel>
-      ) : null}
+            </span>
+          </div>
+        ) : null}
+      </GlassPanel>
 
       <GlassPanel className="p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -274,26 +318,24 @@ export function ProviderPanel({
 
         <label className="flex flex-col gap-1 text-[13px]">
           {tr("Provider", "Provider")}
-          <select
+          <Select<PresetId>
             value={form.preset}
             disabled={Boolean(form.id)}
-            onChange={(e) => choosePreset(e.target.value as PresetId)}
-            className="neu-inset px-3 py-2 min-h-[40px]"
-          >
-            {CATEGORY_ORDER.map((cat) => (
-              <optgroup key={cat} label={categoryLabel[cat]}>
-                {presets
-                  .filter((p) => p.category === cat)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === "custom"
-                        ? tr("Kustom (OpenAI-compatible)", "Custom (OpenAI-compatible)")
-                        : p.label}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={choosePreset}
+            searchable
+            options={CATEGORY_ORDER.flatMap((cat) =>
+              presets
+                .filter((p) => p.category === cat)
+                .map((p) => ({
+                  value: p.id,
+                  group: categoryLabel[cat],
+                  label:
+                    p.id === "custom"
+                      ? tr("Kustom (OpenAI-compatible)", "Custom (OpenAI-compatible)")
+                      : p.label
+                }))
+            )}
+          />
         </label>
 
         <div
@@ -388,29 +430,23 @@ export function ProviderPanel({
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
           <label className="flex flex-col gap-1 text-[13px]">
             {tr("Model bawaan", "Default model")}
-            <input
-              list={listId}
+            <ComboInput
               value={form.model}
-              onChange={(e) => update({ model: e.target.value })}
-              className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+              onChange={(model) => update({ model })}
+              options={modelOptions(models)}
+              placeholder={tr("Ketik atau pilih model", "Type or pick a model")}
+              mono
             />
-            <datalist id={listId}>
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.contextWindow ? `${formatTokens(m.contextWindow)} context` : undefined}
-                </option>
-              ))}
-            </datalist>
           </label>
           <label className="flex flex-col gap-1 text-[13px]">
             {tr("Effort bawaan", "Default effort")}
-            <EffortSelect value={form.effort} onChange={(effort) => update({ effort })} />
+            <EffortSelect model={form.model} value={form.effort} onChange={setEffort} />
           </label>
         </div>
         <p className="m-0 text-[12px]" style={{ color: "var(--text-3)" }}>
           {tr(
-            'Effort hanya berlaku untuk model reasoning (mis. GPT-5, o-series, Grok mini, Gemini 2.5, DeepSeek R1). Model biasa bisa menolak parameter ini; pilih "Bawaan model" untuk mereka.',
-            'Effort only applies to reasoning models (e.g. GPT-5, o-series, Grok mini, Gemini 2.5, DeepSeek R1). Other models may reject it; keep "Model default" for them.'
+            "Pilihan effort menyesuaikan model: Claude dan GPT punya low sampai max, DeepSeek punya low, high, dan max. Model tanpa reasoning tidak punya pilihan effort.",
+            "Effort options follow the model: Claude and GPT offer low to max, DeepSeek offers low, high, and max. Models without reasoning have no effort setting."
           )}
         </p>
 

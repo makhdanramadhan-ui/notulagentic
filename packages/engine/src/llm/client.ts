@@ -1,5 +1,11 @@
 import { z, type ZodType } from "zod";
-import type { PresetId, ProviderModel, ProviderProfile, ReasoningEffort } from "@notulagentic/shared";
+import {
+  effortLevelsForModel,
+  type PresetId,
+  type ProviderModel,
+  type ProviderProfile,
+  type ReasoningEffort
+} from "@notulagentic/shared";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -93,7 +99,8 @@ const REASONING_TOKEN_BUDGET: Record<ReasoningEffort, number> = {
   low: 4096,
   medium: 8192,
   high: 16384,
-  xhigh: 32768
+  xhigh: 32768,
+  max: 65536
 };
 
 export async function callChatCompletion(
@@ -104,13 +111,17 @@ export async function callChatCompletion(
     model: opts.profile.defaultModel,
     messages: opts.messages
   };
-  if (opts.profile.defaultEffort) {
-    body.reasoning_effort = opts.profile.defaultEffort;
+  const requested = opts.profile.defaultEffort;
+  const effort =
+    requested && effortLevelsForModel(opts.profile.defaultModel).includes(requested)
+      ? requested
+      : undefined;
+  if (effort) {
+    body.reasoning_effort = effort;
   } else {
     body.temperature = opts.temperature ?? 0.2;
   }
   if (opts.maxTokens) {
-    const effort = opts.profile.defaultEffort;
     body.max_tokens = opts.maxTokens + (effort ? REASONING_TOKEN_BUDGET[effort] : 0);
   }
   if (opts.jsonMode && opts.profile.supportsJsonMode) {

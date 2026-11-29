@@ -114,19 +114,21 @@ export function NeuSegmented<T extends string>({
   options,
   value,
   onChange,
-  ariaLabel
+  ariaLabel,
+  fill = false
 }: {
   options: Array<{ value: T; label: string }>;
   value: T;
   onChange: (v: T) => void;
   ariaLabel: string;
+  fill?: boolean;
 }) {
   const groupId = useId();
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="neu-inset inline-flex items-center gap-1 p-1"
+      className={`neu-inset items-center gap-1 p-1 ${fill ? "flex w-full" : "inline-flex"}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -137,7 +139,7 @@ export function NeuSegmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className="relative min-h-[36px] px-3.5 py-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer border-0 bg-transparent"
+            className={`relative min-h-[36px] py-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer border-0 bg-transparent whitespace-nowrap ${fill ? "flex-1 min-w-0 px-1.5" : "px-3.5"}`}
             style={{ color: active ? "var(--accent-text)" : "var(--text-2)" }}
           >
             {active ? (

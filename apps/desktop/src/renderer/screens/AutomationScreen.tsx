@@ -34,6 +34,7 @@ import {
 } from "@notulagentic/shared";
 import { ModelPicker } from "../components/ModelPicker";
 import { GlassPanel, NeuButton, NeuSegmented } from "../components/ui/Primitives";
+import { Select } from "../components/ui/Select";
 import { useText } from "../i18n/useText";
 import { errorText } from "../lib/errorText";
 import { useUiStore } from "../store/uiStore";
@@ -172,6 +173,7 @@ export function AutomationScreen() {
   const [editorMode, setEditorMode] = useState<"chat" | "manual" | "runs">("chat");
 
   const [builderProfileId, setBuilderProfileId] = useState<string>("");
+  const [newBlockId, setNewBlockId] = useState("process.summarize");
   const [chatInput, setChatInput] = useState("");
   const [chatItems, setChatItems] = useState<ChatItem[]>([]);
   const [building, setBuilding] = useState(false);
@@ -633,6 +635,7 @@ export function AutomationScreen() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <GlassPanel className="xl:col-span-3 p-4 flex flex-col gap-3">
           <NeuSegmented
+            fill
             ariaLabel={tr("Filter routine", "Filter routines")}
             value={filter}
             onChange={setFilter}
@@ -755,26 +758,24 @@ export function AutomationScreen() {
                     {tr("Kelola provider & model", "Manage providers & models")}
                   </button>
                 </label>
-                <select
-                  value={builderProfileId}
-                  onChange={(e) => setBuilderProfileId(e.target.value)}
-                  className="neu-inset px-3 py-2 min-h-[38px] text-[13px]"
-                >
-                  {providers.length === 0 ? (
-                    <option value="">
-                      {tr(
-                        "Belum ada provider LLM (pakai tab Manual)",
-                        "No LLM provider yet (use the Manual tab)"
-                      )}
-                    </option>
-                  ) : (
-                    providers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label} · {p.defaultModel}
-                      </option>
-                    ))
-                  )}
-                </select>
+                <Select
+                  value={builderProfileId || undefined}
+                  onChange={setBuilderProfileId}
+                  disabled={providers.length === 0}
+                  placeholder={
+                    providers.length === 0
+                      ? tr(
+                          "Belum ada provider LLM (pakai tab Manual)",
+                          "No LLM provider yet (use the Manual tab)"
+                        )
+                      : undefined
+                  }
+                  options={providers.map((p) => ({
+                    value: p.id,
+                    label: p.label,
+                    hint: p.defaultModel
+                  }))}
+                />
                 <span className="text-[11px]" style={{ color: "var(--text-3)" }}>
                   {tr(
                     "Model kecil (≤ 8B) bisa salah menyusun rencana. Hasil selalu dicek sistem dan ditunjukkan ke kamu sebelum aktif.",
@@ -902,10 +903,9 @@ export function AutomationScreen() {
                   <div className="grid grid-cols-2 gap-2">
                     <label className="flex flex-col gap-1">
                       {tr("Pemicu", "Trigger")}
-                      <select
+                      <Select
                         value={draftPlan.trigger.block}
-                        onChange={(e) => {
-                          const blk = e.target.value;
+                        onChange={(blk) => {
                           const params =
                             blk === "trigger.schedule"
                               ? { frequency: "daily", time: "08:00", timezone: draftPlan.timezone }
@@ -915,14 +915,11 @@ export function AutomationScreen() {
                             trigger: { id: "t1", block: blk, params }
                           });
                         }}
-                        className="neu-inset px-3 py-2"
-                      >
-                        {BLOCK_CATALOG.filter((b) => b.kind === "trigger").map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {lang === "en" ? b.titleEn : b.title}
-                          </option>
-                        ))}
-                      </select>
+                        options={BLOCK_CATALOG.filter((b) => b.kind === "trigger").map((b) => ({
+                          value: b.id,
+                          label: lang === "en" ? b.titleEn : b.title
+                        }))}
+                      />
                     </label>
                     <label className="flex flex-col gap-1">
                       {tr("Jam (HH:mm)", "Time (HH:mm)")}
@@ -974,21 +971,22 @@ export function AutomationScreen() {
                       </div>
                     ))}
                     <div className="flex gap-2">
-                      <select
-                        id="add-block-select"
-                        defaultValue="process.summarize"
-                        className="neu-inset px-3 py-2 flex-1"
-                      >
-                        {BLOCK_CATALOG.filter((b) => b.kind !== "trigger").map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.kind}: {lang === "en" ? b.titleEn : b.title} ({b.id})
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex-1 min-w-0">
+                        <Select
+                          value={newBlockId}
+                          onChange={setNewBlockId}
+                          searchable
+                          options={BLOCK_CATALOG.filter((b) => b.kind !== "trigger").map((b) => ({
+                            value: b.id,
+                            group: b.kind,
+                            label: lang === "en" ? b.titleEn : b.title,
+                            hint: b.id
+                          }))}
+                        />
+                      </div>
                       <NeuButton
                         onClick={() => {
-                          const el = document.getElementById("add-block-select") as HTMLSelectElement | null;
-                          const blkId = el?.value ?? "process.summarize";
+                          const blkId = newBlockId;
                           const newStep: BlockInstance = {
                             id: `s${Date.now().toString(36).slice(-4)}`,
                             block: blkId,

@@ -6,6 +6,7 @@ import { errorText } from "../lib/errorText";
 import { useText } from "../i18n/useText";
 import { useUiStore } from "../store/uiStore";
 import { GlassPanel, NeuButton } from "../components/ui/Primitives";
+import { Select } from "../components/ui/Select";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -141,16 +142,17 @@ export function ReadyScreen() {
             style={{ color: "var(--text-3)" }}
           >
             {tr("Template hasil", "Result template")}
-            <select
+            <Select
               value={template}
-              onChange={(e) => setTemplate(e.target.value)}
-              className="neu-inset px-3 py-2 text-[14px] min-h-[40px]"
-            >
-              <option value="standard">
-                {tr("Standar (ringkasan + poin + tugas)", "Standard (summary + points + tasks)")}
-              </option>
-              <option value="formal">{tr("Notulen formal", "Formal minutes")}</option>
-            </select>
+              onChange={setTemplate}
+              options={[
+                {
+                  value: "standard",
+                  label: tr("Standar (ringkasan + poin + tugas)", "Standard (summary + points + tasks)")
+                },
+                { value: "formal", label: tr("Notulen formal", "Formal minutes") }
+              ]}
+            />
           </label>
         </div>
       </GlassPanel>
