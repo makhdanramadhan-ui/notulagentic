@@ -65,6 +65,9 @@ let shuttingDown = false;
 let forceQuit = false;
 let askedTrayOnClose = false;
 let keepInTray = true;
+const BACKGROUND_ARG = "--background";
+const testRun = process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1";
+const gotSingleInstanceLock = testRun || app.requestSingleInstanceLock();
 const activeSseControllers = new Map<string, AbortController>();
 
 function broadcastUpdateState(state: UpdateState): void {
@@ -226,6 +229,10 @@ function createWindow(): void {
   });
   void mainWindow.loadFile(path.join(desktopDir, "dist", "renderer", "index.html"));
 
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
   mainWindow.on("close", (event) => {
     if (forceQuit || shuttingDown || process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1") {
       return;
@@ -245,17 +252,17 @@ function createWindow(): void {
           askedTrayOnClose = true;
           const choice = await dialog.showMessageBox(mainWindow!, {
             type: "question",
-            buttons: ["Tetap di tray", "Keluar (henti sementara)"],
+            buttons: ["Jalan di background", "Keluar (henti sementara)"],
             defaultId: 0,
             title: "NotulAgentic",
-            message: "Tetap jalan di latar agar routine berjalan?",
-            detail: `Ada ${activeCount} routine aktif. Menutup ke system tray menjaga jadwal tetap berjalan.`
+            message: "Tetap jalan di background agar routine berjalan?",
+            detail: `Ada ${activeCount} routine aktif. Jendela ditutup supaya hemat RAM, tapi jadwal tetap jalan. Buka lagi lewat ikon NotulAgentic di system tray.`
           });
           keepInTray = choice.response === 0;
         }
         if (keepInTray) {
           ensureTray();
-          mainWindow?.hide();
+          mainWindow?.destroy();
         } else {
           forceQuit = true;
           app.quit();
@@ -268,15 +275,32 @@ function createWindow(): void {
   });
 }
 
+function showMainWindow(): void {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function isOpenAtLogin(): boolean {
+  return app.getLoginItemSettings({ args: [BACKGROUND_ARG] }).openAtLogin;
+}
+
+function setOpenAtLogin(enabled: boolean): boolean {
+  app.setLoginItemSettings({ openAtLogin: enabled, args: [BACKGROUND_ARG] });
+  void refreshTrayMenu();
+  return isOpenAtLogin();
+}
+
 function ensureTray(): void {
-  if (tray || process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1") return;
+  if (tray || testRun) return;
   const iconDir = app.isPackaged ? process.resourcesPath : path.join(repoRoot, "resources");
   tray = new Tray(nativeImage.createFromPath(path.join(iconDir, "tray.png")));
   tray.setToolTip("NotulAgentic — Penjadwal aktif");
-  tray.on("double-click", () => {
-    mainWindow?.show();
-    mainWindow?.focus();
-  });
+  tray.on("double-click", showMainWindow);
   void refreshTrayMenu();
 }
 
@@ -313,9 +337,14 @@ async function refreshTrayMenu(): Promise<void> {
     { type: "separator" },
     {
       label: "Buka NotulAgentic",
-      click: () => {
-        mainWindow?.show();
-        mainWindow?.focus();
+      click: showMainWindow
+    },
+    {
+      label: "Jalan otomatis di background saat laptop nyala",
+      type: "checkbox",
+      checked: isOpenAtLogin(),
+      click: (item) => {
+        setOpenAtLogin(item.checked);
       }
     },
     {
@@ -331,9 +360,9 @@ async function refreshTrayMenu(): Promise<void> {
     {
       label: "Keluar",
       click: () => {
-        if (activeCount > 0 && mainWindow) {
+        if (activeCount > 0) {
           void dialog
-            .showMessageBox(mainWindow, {
+            .showMessageBox({
               type: "warning",
               buttons: ["Batal", "Tetap keluar"],
               defaultId: 0,
@@ -755,14 +784,9 @@ ipcMain.handle("dialog:open-folder", async () => {
   return result.filePaths[0] ?? null;
 });
 
-ipcMain.handle("app:login-item-get", () => {
-  return app.getLoginItemSettings().openAtLogin;
-});
+ipcMain.handle("app:login-item-get", () => isOpenAtLogin());
 
-ipcMain.handle("app:login-item-set", (_event, enabled: boolean) => {
-  app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
-  return app.getLoginItemSettings().openAtLogin;
-});
+ipcMain.handle("app:login-item-set", (_event, enabled: boolean) => setOpenAtLogin(Boolean(enabled)));
 
 ipcMain.handle("routines:catalog", async () => {
   return engineJson("/routines/catalog");
@@ -974,10 +998,24 @@ ipcMain.handle("updater:install", async () => {
   return true;
 });
 
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", showMainWindow);
+}
+
 app.whenReady().then(async () => {
-  createWindow();
+  if (!gotSingleInstanceLock) return;
+  const startInBackground =
+    !testRun && (process.argv.includes(BACKGROUND_ARG) || app.getLoginItemSettings().wasOpenedAtLogin);
+  if (startInBackground) {
+    ensureTray();
+  } else {
+    createWindow();
+  }
   try {
     const status = await startRuntime();
+    void refreshTrayMenu();
     if (app.isPackaged && process.env.NA_ELECTRON_SMOKE !== "1" && process.env.NA_M2_E2E !== "1") {
       setTimeout(() => {
         void getUpdater().checkForUpdates(true);
@@ -1078,6 +1116,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => {
+  if (tray && !forceQuit) return;
   app.quit();
 });
 

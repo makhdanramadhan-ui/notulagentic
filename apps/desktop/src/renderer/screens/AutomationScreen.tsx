@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Info,
+  MonitorDown,
   Pause,
   Play,
   Plus,
@@ -169,6 +170,7 @@ export function AutomationScreen() {
 
   const [bannerSeen, setBannerSeen] = useState<boolean>(true);
   const [bannerOpen, setBannerOpen] = useState<boolean>(false);
+  const [openAtLogin, setOpenAtLogin] = useState(false);
   const [filter, setFilter] = useState<"all" | "active" | "paused" | "issues">("all");
   const [editorMode, setEditorMode] = useState<"chat" | "manual" | "runs">("chat");
 
@@ -207,6 +209,10 @@ export function AutomationScreen() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    void window.notulagentic.getLoginItem().then(setOpenAtLogin);
+  }, []);
 
   const loadRoutineDetail = useCallback(async (id: string, keepReview = false) => {
     const detail = await window.notulagentic.getRoutine(id);
@@ -254,15 +260,22 @@ export function AutomationScreen() {
     }
   }
 
-  async function handleEnableLoginItem() {
-    await window.notulagentic.setLoginItem(true);
+  async function toggleOpenAtLogin(enabled: boolean) {
+    const applied = await window.notulagentic.setLoginItem(enabled);
+    setOpenAtLogin(applied);
     pushToast(
       "success",
-      tr(
-        "NotulAgentic diatur berjalan otomatis saat login.",
-        "NotulAgentic will start automatically at login."
-      )
+      applied
+        ? tr(
+            "NotulAgentic akan jalan di background tiap laptop nyala, tanpa membuka jendela.",
+            "NotulAgentic will run in the background whenever the laptop starts, without opening a window."
+          )
+        : tr("Jalan otomatis saat laptop nyala dimatikan.", "Start with the laptop turned off.")
     );
+  }
+
+  async function handleEnableLoginItem() {
+    await toggleOpenAtLogin(true);
     await handleDismissBanner();
   }
 
@@ -505,6 +518,19 @@ export function AutomationScreen() {
 
         <div className="flex items-center gap-2">
           <NeuButton
+            aria-pressed={openAtLogin}
+            title={tr(
+              "Saat aktif, NotulAgentic jalan di background tiap laptop nyala. Jendela tertutup supaya hemat RAM, routine tetap jalan. Buka lewat ikon di system tray.",
+              "When on, NotulAgentic runs in the background whenever the laptop starts. The window stays closed to save RAM while routines keep running. Open it from the system tray icon."
+            )}
+            onClick={() => void toggleOpenAtLogin(!openAtLogin)}
+          >
+            <MonitorDown className="w-4 h-4" />
+            {openAtLogin
+              ? tr("Background saat laptop nyala: aktif", "Background at startup: on")
+              : tr("Background saat laptop nyala: mati", "Background at startup: off")}
+          </NeuButton>
+          <NeuButton
             aria-label={tr("Info self-hosted", "Self-hosted info")}
             onClick={() => setBannerOpen(true)}
           >
@@ -574,7 +600,7 @@ export function AutomationScreen() {
                   {tr("Saya mengerti", "Got it")}
                 </NeuButton>
                 <NeuButton onClick={() => void handleEnableLoginItem()}>
-                  {tr("Atur agar jalan saat login", "Start at login")}
+                  {tr("Jalan di background saat laptop nyala", "Run in the background at startup")}
                 </NeuButton>
               </div>
             </GlassPanel>
