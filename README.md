@@ -2,7 +2,9 @@
 
 NotulAgentic is a desktop app that turns meeting recordings, documents, spreadsheets, and exported WhatsApp chats into short summaries, decisions, and task lists. You choose how it works: a deterministic mode that runs fully offline and gives the same result every time, or an LLM mode that uses a local model or any OpenAI-compatible provider. Numbers are always computed by code, and every point links back to the page, slide, timestamp, or message it came from.
 
-> Status: Active development — M0–M5 core implementation and evaluation runner verified on Windows; M6 CI and packaging configuration added. Prebuilt installers (`v1.0.0`) are pending release builds.
+> Status: Released for Windows, macOS (Apple Silicon and Intel), and Linux. See [GitHub Releases](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest). Multi-model benchmarks are still pending.
+
+![Offline summary of a PDF with page citations and the source sentence](docs/screenshots/document.webp)
 
 ## Why
 
@@ -22,11 +24,15 @@ Deterministic mode and OpenAI-compatible LLM mode are supported for documents, s
 | WhatsApp chats (`.txt` / `.zip`) | Message counts per author, busiest hour/day, shared links and files, `@mentions`, unanswered questions (120 min window), candidate tasks and decisions | Topic summary, decisions, tasks, and open questions with message-line citations |
 | Meetings (MP3, M4A, WAV, MP4, WEBM) | Timestamped transcript via local `whisper.cpp` + `ffmpeg` or provider, extractive summary, candidate tasks | Timestamped transcript plus structured meeting notes, decisions, tasks, and open questions |
 | Automation Routines | Manual block builder for scheduled folder, email (IMAP/SMTP), Telegram, WhatsApp export folder, and local history routines with deterministic summaries and stats | Natural-language chat builder that plans routines from validated blocks with automatic repair, permission review card, and dry-run preview |
+| Export | DOCX, Markdown, and clipboard copy | Same |
 
 ### Automation Routines (self-hosted)
 
 Routines run locally on your machine via embedded n8n and Engine—no external NotulAgentic server is involved. Your machine must stay powered on and awake (with NotulAgentic open or minimized to the system tray) for scheduled runs to execute. If the machine was off when a run was due, NotulAgentic offers to run or skip missed schedules on next launch. All credentials (IMAP/SMTP app passwords, Telegram bot tokens, LLM keys) are encrypted with OS `safeStorage` and never stored in n8n or plain-text SQLite.
-| Export | DOCX, Markdown, and clipboard copy | Same |
+
+Each active routine is installed in n8n as a schedule (or polling) trigger followed by one step that starts the run in the Engine. The Engine executes the blocks, so a failed or slow LLM call never depends on n8n node timeouts, and the block list is shown as a note on that step in the n8n editor.
+
+![An active routine with its block plan, permission card, and run history](docs/screenshots/automation-active.webp)
 
 ## How it works
 
@@ -112,7 +118,7 @@ Download the installer for your operating system from [GitHub Releases](https://
 - **Windows**: Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
 - **macOS**: Open the `.dmg`, drag **NotulAgentic** into Applications. If macOS Gatekeeper blocks the first launch on an unsigned app, run `xattr -cr /Applications/NotulAgentic.app` or right-click → **Open**.
 - **Linux**: Make the AppImage executable (`chmod +x NotulAgentic.AppImage`) and run `./NotulAgentic.AppImage`.
-- **First launch & updates**: Initial database and workflow setup takes about 20–30 seconds on first launch. Future releases are detected automatically inside the app with one-click download and install.
+- **First launch & updates**: The first launch imports and publishes the bundled n8n workflows, which took 1.5–3.5 minutes on a Windows test machine; a later launch on the same idle machine took 13 seconds. Future releases are detected automatically inside the app with one-click download and install.
 
 ## Development
 
@@ -165,7 +171,8 @@ Multi-model local and cloud comparison runs (2 local models + 2 cloud models) wi
 - [x] **M3 — LLM integration**: OpenAI-compatible client, provider presets, `safeStorage` key handling, prompts, schema/citation/number validation, map-reduce, FR-JOB-07 error handling, onboarding wizard and settings.
 - [x] **M4 — Meeting transcription**: `ffmpeg` + `whisper.cpp` runner, SHA-256 verified model catalog, provider `/audio/transcriptions`, `na-meeting-v1` workflow, meeting transcript UI.
 - [x] **M5 — Evaluation and polish**: `pnpm eval` runner + deterministic baseline report, `resources/models.json`, side-by-side Compare screen (`S6`), Workflow screen (`S9`).
-- [ ] **M6 — Release v1.0.0**: GitHub Actions CI, `electron-builder.yml`, and `CONTRIBUTING.md` are in place; pending signed OS installers, multi-model benchmark table, usability test log, and demo video.
+- [x] **M6 — Release**: GitHub Actions CI on Windows, macOS, and Linux; installers for all three; in-app updates. Pending: code signing, multi-model benchmark table, usability test log, and demo video.
+- [x] **v1.1 — Automation Routines**: block catalog, plan validator, permission card, dry run, n8n deployment, missed-run handling, system tray, and the chat builder.
 
 ## Contributing
 
