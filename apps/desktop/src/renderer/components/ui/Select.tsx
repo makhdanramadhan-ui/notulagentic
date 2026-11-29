@@ -23,7 +23,6 @@ export interface SelectOption<T extends string = string> {
 const PANEL_MAX_HEIGHT = 320;
 const PANEL_GAP = 6;
 const VIEWPORT_MARGIN = 12;
-const SEARCH_THRESHOLD = 8;
 
 interface Placement {
   left: number;
@@ -250,7 +249,6 @@ export function Select<T extends string>({
   onChange,
   placeholder,
   disabled = false,
-  searchable,
   ariaLabel,
   mono = false,
   className = ""
@@ -260,7 +258,6 @@ export function Select<T extends string>({
   onChange: (value: T) => void;
   placeholder?: string;
   disabled?: boolean;
-  searchable?: boolean;
   ariaLabel?: string;
   mono?: boolean;
   className?: string;
@@ -273,7 +270,6 @@ export function Select<T extends string>({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const withSearch = searchable ?? options.length > SEARCH_THRESHOLD;
   const filtered = useMemo(
     () => options.filter((option) => matchesQuery(option, query)),
     [options, query]
@@ -306,8 +302,8 @@ export function Select<T extends string>({
   useOutsideClose(outsideRefs, open, () => setOpen(false));
 
   useEffect(() => {
-    if (open && withSearch) searchRef.current?.focus();
-  }, [open, withSearch]);
+    if (open) searchRef.current?.focus();
+  }, [open]);
 
   function handleListKey(e: KeyboardEvent<HTMLElement>) {
     const moved = nextIndex(e.key, activeIndex, filtered.length);
@@ -327,10 +323,6 @@ export function Select<T extends string>({
   }
 
   function handleTriggerKey(e: KeyboardEvent<HTMLButtonElement>) {
-    if (open && !withSearch) {
-      handleListKey(e);
-      return;
-    }
     if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
       e.preventDefault();
       openPanel();
@@ -347,9 +339,6 @@ export function Select<T extends string>({
         aria-expanded={open}
         aria-controls={listId}
         aria-label={ariaLabel}
-        aria-activedescendant={
-          open && !withSearch && filtered[activeIndex] ? `${listId}-${activeIndex}` : undefined
-        }
         disabled={disabled}
         onClick={() => (open ? close(false) : openPanel())}
         onKeyDown={handleTriggerKey}
@@ -374,19 +363,15 @@ export function Select<T extends string>({
         options={filtered}
         activeIndex={activeIndex}
         selectedValue={value}
-        search={
-          withSearch
-            ? {
-                query,
-                onQuery: (q) => {
-                  setQuery(q);
-                  setActiveIndex(0);
-                },
-                onKeyDown: handleListKey,
-                inputRef: searchRef
-              }
-            : undefined
-        }
+        search={{
+          query,
+          onQuery: (q) => {
+            setQuery(q);
+            setActiveIndex(0);
+          },
+          onKeyDown: handleListKey,
+          inputRef: searchRef
+        }}
         onPick={pick}
         onHover={setActiveIndex}
       />

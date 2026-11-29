@@ -58,7 +58,6 @@ export function CompareScreen() {
         <Select
           value={selectedId || undefined}
           onChange={onChange}
-          searchable
           disabled={jobs.length === 0}
           placeholder={
             jobs.length === 0

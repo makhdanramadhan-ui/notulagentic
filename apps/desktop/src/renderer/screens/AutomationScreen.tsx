@@ -975,7 +975,6 @@ export function AutomationScreen() {
                         <Select
                           value={newBlockId}
                           onChange={setNewBlockId}
-                          searchable
                           options={BLOCK_CATALOG.filter((b) => b.kind !== "trigger").map((b) => ({
                             value: b.id,
                             group: b.kind,

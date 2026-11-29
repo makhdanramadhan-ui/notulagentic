@@ -65,7 +65,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: "gemini",
-    label: "Google Gemini",
+    label: "Google (Gemini / Antigravity)",
     category: "free_tier",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     defaultModel: "gemini-2.5-flash",
@@ -89,7 +89,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: "openai",
-    label: "OpenAI",
+    label: "OpenAI (ChatGPT / Codex)",
     category: "paid",
     baseUrl: "https://api.openai.com/v1",
     defaultModel: "gpt-4.1-mini",
@@ -100,7 +100,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: "anthropic",
-    label: "Anthropic",
+    label: "Anthropic (Claude / Claude Code)",
     category: "paid",
     baseUrl: "https://api.anthropic.com/v1",
     defaultModel: "claude-sonnet-4-20250514",
@@ -122,7 +122,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: "mistral",
-    label: "Mistral",
+    label: "Mistral (Le Chat)",
     category: "paid",
     baseUrl: "https://api.mistral.ai/v1",
     defaultModel: "mistral-small-latest",

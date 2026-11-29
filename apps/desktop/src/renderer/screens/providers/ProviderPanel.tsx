@@ -322,7 +322,6 @@ export function ProviderPanel({
             value={form.preset}
             disabled={Boolean(form.id)}
             onChange={choosePreset}
-            searchable
             options={CATEGORY_ORDER.flatMap((cat) =>
               presets
                 .filter((p) => p.category === cat)
