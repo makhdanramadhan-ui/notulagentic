@@ -181,8 +181,8 @@ Multi-model local and cloud comparison runs (2 local models + 2 cloud models) wi
 - [x] **M4 — Meeting transcription**: `ffmpeg` + `whisper.cpp` runner, SHA-256 verified model catalog, provider `/audio/transcriptions`, `na-meeting-v1` workflow, meeting transcript UI.
 - [x] **M5 — Evaluation and polish**: `pnpm eval` runner + deterministic baseline report, `resources/models.json`, side-by-side Compare screen (`S6`), Workflow screen (`S9`).
 - [x] **M6 — Release**: GitHub Actions CI on Windows, macOS, and Linux; installers for all three; in-app updates. Pending: code signing, multi-model benchmark table, usability test log, and demo video.
-- [x] **v1.1 — Automation Routines**: block catalog, plan validator, permission card, dry run, n8n deployment, missed-run handling, system tray, and the chat builder.
-- [x] **v1.2 — Connect Provider**: 24 provider presets including 9Router, live model lists, reasoning effort, model per workflow and per routine, chat sessions with context meter, compaction and skills, English/Indonesian UI, non-blocking startup, and a welcome guide.
+- [x] **M7 — Automation Routines**: block catalog, plan validator, permission card, dry run, n8n deployment, missed-run handling, system tray, and the chat builder.
+- [x] **M8 — Connect Provider**: 24 provider presets including 9Router, live model lists, reasoning effort, model per workflow and per routine, chat sessions with context meter, compaction and skills, English/Indonesian UI, non-blocking startup, and a welcome guide.
 
 ## Contributing
 
