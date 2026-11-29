@@ -163,13 +163,18 @@ describe("R1: RoutinePlan validator, compiler, timeRange, permissions, and store
     expect(codes.has("missing_output_history")).toBe(true);
   });
 
-  it("compiles RoutinePlan into n8n workflow with Schedule Trigger, If branch, timezone, and hash", () => {
+  it("compiles RoutinePlan into a scheduled n8n workflow that starts the routine run in the Engine", () => {
     const wf = compileRoutinePlan("rt_inv_1", sampleInvoicePlan);
     expect(wf.id).toBe("na-routine-rt_inv_1");
     expect(wf.settings.timezone).toBe("Asia/Jakarta");
     expect(wf.settings.errorWorkflow).toBe("na-error-v1");
-    expect(wf.nodes.some((n) => n.type === "n8n-nodes-base.scheduleTrigger")).toBe(true);
-    expect(wf.nodes.some((n) => n.type === "n8n-nodes-base.if")).toBe(true);
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger");
+    const run = wf.nodes.find((n) => n.type === "n8n-nodes-base.httpRequest");
+    expect(run).toMatchObject({
+      parameters: { url: expect.stringContaining("/routine-steps/start") },
+      notes: expect.stringContaining("Jika ya:")
+    });
+    expect(wf.connections[String(trigger?.name)]?.main[0]?.[0]?.node).toBe(run?.name);
     expect(wf.hash).toMatch(/^[a-f0-9]{64}$/);
   });
 

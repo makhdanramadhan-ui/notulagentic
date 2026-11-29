@@ -248,12 +248,8 @@ function createWindow(): void {
 
 function ensureTray(): void {
   if (tray || process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1") return;
-  const svg =
-    "data:image/svg+xml;base64," +
-    Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" rx="4" fill="#4f46e5"/><text x="4" y="12" font-family="sans-serif" font-size="11" font-weight="bold" fill="#fff">N</text></svg>'
-    ).toString("base64");
-  tray = new Tray(nativeImage.createFromDataURL(svg));
+  const iconDir = app.isPackaged ? process.resourcesPath : path.join(repoRoot, "resources");
+  tray = new Tray(nativeImage.createFromPath(path.join(iconDir, "tray.png")));
   tray.setToolTip("NotulAgentic — Penjadwal aktif");
   tray.on("double-click", () => {
     mainWindow?.show();

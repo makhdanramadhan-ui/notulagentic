@@ -380,25 +380,13 @@ export function registerRoutineRoutes(
     return reply;
   });
 
-  app.post("/routine-steps/:block", async (req, reply) => {
-    const { block } = req.params as { block: string };
-    const body = (req.body ?? {}) as {
-      routineId?: string;
-      runId?: string;
-      blockId?: string;
-      params?: Record<string, unknown>;
-    };
-    if (!body.routineId) {
-      return reply.code(400).send({ ok: false, error: "routineId wajib diisi." });
-    }
-    const res = await executor.executeSingleStepHttp({
-      routineId: body.routineId,
-      runId: body.runId ?? "",
-      block,
-      blockId: body.blockId ?? block,
-      params: body.params ?? {}
-    });
-    return res;
+  app.post("/routine-steps/start", async (req, reply) => {
+    const { routineId } = (req.body ?? {}) as { routineId?: string };
+    const routine = routineId ? routineStore.getRoutine(routineId) : null;
+    if (!routine) return reply.code(404).send({ ok: false, error: "Routine tidak ditemukan." });
+    if (routine.status !== "active") return { ok: true, started: false, status: routine.status };
+    void executor.executeRoutine(routine, { triggerKind: "scheduled" });
+    return { ok: true, started: true };
   });
 
   app.get("/connections", async () => {

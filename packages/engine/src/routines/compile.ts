@@ -16,55 +16,11 @@ export interface CompiledN8nWorkflow {
   hash: string;
 }
 
-function makeHttpStepNode(
-  step: BlockInstance,
-  routineId: string,
-  index: number,
-  x: number,
-  y: number
-): Record<string, unknown> {
-  const def = getBlockDefinition(step.block);
-  const label = def ? `${def.title} (${step.id})` : `${step.block} (${step.id})`;
-  return {
-    id: `step_${step.id}_${index}`,
-    name: label,
-    type: "n8n-nodes-base.httpRequest",
-    typeVersion: 4.2,
-    position: [x, y],
-    parameters: {
-      method: "POST",
-      url: `={{ $env.NA_ENGINE_URL }}/routine-steps/${step.block}`,
-      sendHeaders: true,
-      headerParameters: {
-        parameters: [
-          { name: "x-na-token", value: "={{ $env.NA_SESSION_TOKEN }}" },
-          { name: "content-type", value: "application/json" }
-        ]
-      },
-      sendBody: true,
-      specifyBody: "json",
-      jsonBody: `={{ JSON.stringify({ routineId: ${JSON.stringify(routineId)}, runId: $json.runId || "", blockId: ${JSON.stringify(step.id)}, params: ${JSON.stringify(step.params)} }) }}`,
-      options: {}
-    }
-  };
-}
-
 export function compileRoutinePlan(routineId: string, plan: RoutinePlan): CompiledN8nWorkflow {
   const workflowId = `na-routine-${routineId}`;
   const nodes: Array<Record<string, unknown>> = [];
-  const connections: CompiledN8nWorkflow["connections"] = {};
 
-  const connect = (fromName: string, toName: string, outputIndex = 0) => {
-    if (!connections[fromName]) {
-      connections[fromName] = { main: [] };
-    }
-    while (connections[fromName].main.length <= outputIndex) {
-      connections[fromName].main.push([]);
-    }
-    connections[fromName].main[outputIndex]!.push({ node: toName, type: "main", index: 0 });
-  };
-
-  let x = 220;
+  const x = 220;
   const y = 300;
   let triggerNodeName = "Pemicu Manual";
 
@@ -116,14 +72,15 @@ export function compileRoutinePlan(routineId: string, plan: RoutinePlan): Compil
     });
   }
 
-  x += 260;
-  const startRunNodeName = "Mulai Run";
+  const runNodeName = "Jalankan routine";
   nodes.push({
-    id: "step_start_run",
-    name: startRunNodeName,
+    id: "run_routine",
+    name: runNodeName,
     type: "n8n-nodes-base.httpRequest",
     typeVersion: 4.2,
-    position: [x, y],
+    position: [x + 260, y],
+    notes: describeSteps(plan.steps).join("\n"),
+    notesInFlow: true,
     parameters: {
       method: "POST",
       url: "={{ $env.NA_ENGINE_URL }}/routine-steps/start",
@@ -136,93 +93,13 @@ export function compileRoutinePlan(routineId: string, plan: RoutinePlan): Compil
       },
       sendBody: true,
       specifyBody: "json",
-      jsonBody: `={{ JSON.stringify({ routineId: ${JSON.stringify(routineId)}, triggerKind: "scheduled" }) }}`,
+      jsonBody: `={{ JSON.stringify({ routineId: ${JSON.stringify(routineId)} }) }}`,
       options: {}
     }
   });
-  connect(triggerNodeName, startRunNodeName, 0);
-
-  let prevNodeName = startRunNodeName;
-
-  if (plan.trigger.block === "trigger.folder" || plan.trigger.block === "trigger.email") {
-    x += 260;
-    const pollNode = makeHttpStepNode(
-      { id: "poll", block: "poll", params: plan.trigger.params },
-      routineId,
-      0,
-      x,
-      y
-    );
-    nodes.push(pollNode);
-    connect(prevNodeName, String(pollNode.name), 0);
-    prevNodeName = String(pollNode.name);
-  }
-
-  plan.steps.forEach((step, idx) => {
-    x += 260;
-    if (step.block === "logic.if") {
-      const ifName = `Kondisi (${step.id})`;
-      const opMap: Record<string, string> = {
-        ">": "gt",
-        ">=": "gte",
-        "<": "lt",
-        "<=": "lte",
-        "==": "equals",
-        "!=": "notEquals"
-      };
-      const op = opMap[String(step.params.operator ?? ">")] ?? "gt";
-      nodes.push({
-        id: `if_${step.id}_${idx}`,
-        name: ifName,
-        type: "n8n-nodes-base.if",
-        typeVersion: 2,
-        position: [x, y],
-        parameters: {
-          conditions: {
-            options: { caseSensitive: true, leftValue: "", typeValidation: "strict" },
-            conditions: [
-              {
-                id: `cond_${step.id}`,
-                leftValue: "={{ Number($json.value ?? 0) }}",
-                rightValue: Number(step.params.threshold ?? 0),
-                operator: { type: "number", operation: op }
-              }
-            ],
-            combinator: "and"
-          },
-          options: {}
-        }
-      });
-      connect(prevNodeName, ifName, 0);
-
-      const thenSteps = Array.isArray(step.params.then) ? (step.params.then as BlockInstance[]) : [];
-      const elseSteps = Array.isArray(step.params.else) ? (step.params.else as BlockInstance[]) : [];
-
-      let thenPrev = ifName;
-      thenSteps.forEach((b, bi) => {
-        const node = makeHttpStepNode(b, routineId, bi, x + 260 * (bi + 1), y - 120);
-        nodes.push(node);
-        connect(thenPrev, String(node.name), bi === 0 ? 0 : 0);
-        thenPrev = String(node.name);
-      });
-
-      let elsePrev = ifName;
-      elseSteps.forEach((b, bi) => {
-        const node = makeHttpStepNode(b, routineId, bi, x + 260 * (bi + 1), y + 120);
-        nodes.push(node);
-        connect(elsePrev, String(node.name), bi === 0 ? 1 : 0);
-        elsePrev = String(node.name);
-      });
-
-      prevNodeName = ifName;
-      return;
-    }
-
-    const node = makeHttpStepNode(step, routineId, idx + 1, x, y);
-    nodes.push(node);
-    connect(prevNodeName, String(node.name), 0);
-    prevNodeName = String(node.name);
-  });
+  const connections: CompiledN8nWorkflow["connections"] = {
+    [triggerNodeName]: { main: [[{ node: runNodeName, type: "main", index: 0 }]] }
+  };
 
   const payloadWithoutHash = {
     id: workflowId,
@@ -242,4 +119,21 @@ export function compileRoutinePlan(routineId: string, plan: RoutinePlan): Compil
     .digest("hex");
 
   return { ...payloadWithoutHash, hash };
+}
+
+function describeSteps(steps: BlockInstance[], indent = ""): string[] {
+  return steps.flatMap((step, index) => {
+    const title = getBlockDefinition(step.block)?.title ?? step.block;
+    const line = `${indent}${index + 1}. ${title}`;
+    if (step.block !== "logic.if") return [line];
+    const thenSteps = (step.params.then as BlockInstance[] | undefined) ?? [];
+    const elseSteps = (step.params.else as BlockInstance[] | undefined) ?? [];
+    return [
+      line,
+      `${indent}   Jika ya:`,
+      ...describeSteps(thenSteps, `${indent}      `),
+      `${indent}   Jika tidak:`,
+      ...describeSteps(elseSteps, `${indent}      `)
+    ];
+  });
 }

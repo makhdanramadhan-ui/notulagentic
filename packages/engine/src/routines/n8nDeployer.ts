@@ -49,20 +49,30 @@ export function createN8nDeployer(opts: N8nDeployerOptions) {
     workflow?: CompiledN8nWorkflow;
     workflowId?: string | null;
   }): Promise<{ workflowId?: string } | void> {
-    if (!opts.n8nUrl || !opts.ownerEmail || !opts.ownerPassword) return;
+    if (!opts.n8nUrl || !opts.ownerEmail || !opts.ownerPassword) {
+      throw new Error("n8n belum siap: URL atau akun pemilik lokal tidak tersedia");
+    }
 
     if (req.action === "delete" && req.workflowId) {
-      await restFetch(`/rest/workflows/${encodeURIComponent(req.workflowId)}`, {
-        method: "DELETE"
-      }).catch(() => undefined);
+      const res = await restFetch(`/rest/workflows/${encodeURIComponent(req.workflowId)}/archive`, {
+        method: "POST",
+        body: "{}"
+      });
+      const alreadyGone = res.status === 400 || res.status === 403 || res.status === 404;
+      if (!res.ok && !alreadyGone) {
+        throw new Error(`Gagal menghapus workflow n8n (HTTP ${res.status})`);
+      }
       return;
     }
 
     if (req.action === "pause" && req.workflowId) {
-      await restFetch(`/rest/workflows/${encodeURIComponent(req.workflowId)}/deactivate`, {
+      const res = await restFetch(`/rest/workflows/${encodeURIComponent(req.workflowId)}/deactivate`, {
         method: "POST",
         body: "{}"
-      }).catch(() => undefined);
+      });
+      if (!res.ok && res.status !== 404) {
+        throw new Error(`Gagal menjeda workflow n8n (HTTP ${res.status})`);
+      }
       return;
     }
 

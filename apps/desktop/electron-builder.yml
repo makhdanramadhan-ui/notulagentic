@@ -17,6 +17,10 @@ extraResources:
     to: prompts
   - from: ../../resources/models.json
     to: models.json
+  - from: ../../resources/tray.png
+    to: tray.png
+  - from: ../../resources/tray@2x.png
+    to: tray@2x.png
 win:
   signAndEditExecutable: false
   target:

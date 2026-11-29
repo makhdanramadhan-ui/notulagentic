@@ -142,7 +142,6 @@ function collectFolderFiles(
 
 export class RoutineExecutor {
   private readonly events = new EventEmitter();
-  private readonly activeStates = new Map<string, RunExecutionState>();
 
   constructor(
     private readonly engineStore: EngineStore,
@@ -219,7 +218,6 @@ export class RoutineExecutor {
       rangeStart: anchor,
       rangeEnd: anchor
     };
-    this.activeStates.set(runId, state);
 
     this.emit({
       runId,
@@ -287,43 +285,8 @@ export class RoutineExecutor {
       });
       return updated;
     } finally {
-      this.activeStates.delete(runId);
       rmSync(tempDir, { recursive: true, force: true });
     }
-  }
-
-  async executeSingleStepHttp(opts: {
-    routineId: string;
-    runId: string;
-    block: string;
-    blockId: string;
-    params: Record<string, unknown>;
-  }): Promise<Record<string, unknown>> {
-    const routine = this.routineStore.getRoutine(opts.routineId);
-    if (!routine) throw new Error(`Routine ${opts.routineId} tidak ditemukan.`);
-
-    if (opts.block === "start") {
-      const run = await this.executeRoutine(routine, { triggerKind: "scheduled" });
-      return { ok: true, runId: run.id, status: run.status, itemsCount: run.itemsCount };
-    }
-
-    const state = this.activeStates.get(opts.runId);
-    if (!state) {
-      return { ok: true, skipped: true, runId: opts.runId };
-    }
-    await this.executeStep(
-      routine,
-      state,
-      { id: opts.blockId, block: opts.block, params: opts.params },
-      new Date()
-    );
-    return {
-      ok: true,
-      runId: opts.runId,
-      itemsCount: state.items.length,
-      value: state.value ?? 0,
-      stoppedEmpty: state.stoppedEmpty
-    };
   }
 
   private async executeStep(
