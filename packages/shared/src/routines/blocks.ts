@@ -7,6 +7,7 @@ import {
   type PortType,
   type TimeRange
 } from "./schemas.js";
+import { ReasoningEffortSchema } from "../result.js";
 
 export interface BlockDefinition<P = Record<string, unknown>> {
   id: string;
@@ -164,7 +165,12 @@ export const FilterLimitParamsSchema = z.object({
 export const ProcessModeSchema = z.union([
   z.literal("deterministic"),
   z.object({ kind: z.literal("deterministic") }),
-  z.object({ kind: z.literal("llm"), profileId: z.string().min(1) }),
+  z.object({
+    kind: z.literal("llm"),
+    profileId: z.string().min(1),
+    model: z.string().min(1).optional(),
+    effort: ReasoningEffortSchema.optional()
+  }),
   z.string().min(1)
 ]);
 
@@ -239,7 +245,10 @@ export const OutputFileParamsSchema = z.object({
 
 function formatModeLabel(mode: z.infer<typeof ProcessModeSchema>, locale: "id" | "en"): string {
   if (mode === "deterministic" || (typeof mode === "object" && mode.kind === "deterministic")) {
-    return locale === "id" ? "Tanpa LLM" : "Deterministic";
+    return locale === "id" ? "Tanpa LLM" : "Without LLM";
+  }
+  if (typeof mode === "object" && mode.kind === "llm" && mode.model) {
+    return mode.effort ? `LLM ${mode.model} (effort ${mode.effort})` : `LLM ${mode.model}`;
   }
   return "LLM";
 }

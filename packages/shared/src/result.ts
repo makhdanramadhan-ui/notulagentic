@@ -201,13 +201,17 @@ export const TranscriptSegmentSchema = z.object({
 });
 export type TranscriptSegment = z.infer<typeof TranscriptSegmentSchema>;
 
+export const ReasoningEffortSchema = z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]);
+export type ReasoningEffort = z.infer<typeof ReasoningEffortSchema>;
+
 export const ResultModeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("deterministic") }),
   z.object({
     kind: z.literal("llm"),
     provider: z.string().min(1),
     model: z.string().min(1),
-    profileId: z.string().optional()
+    profileId: z.string().optional(),
+    effort: ReasoningEffortSchema.optional()
   })
 ]);
 export type ResultMode = z.infer<typeof ResultModeSchema>;

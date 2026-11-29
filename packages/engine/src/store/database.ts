@@ -15,6 +15,7 @@ import {
 } from "@notulagentic/shared";
 import { MIGRATIONS } from "./migrations/001_init.js";
 import { MIGRATION_002_ROUTINES } from "./migrations/002_routines.js";
+import { MIGRATION_003_CHAT } from "./migrations/003_chat.js";
 
 export interface JobFilter {
   search?: string;
@@ -95,7 +96,8 @@ export class EngineStore {
 
     const allMigrations = [
       ...MIGRATIONS,
-      { version: 2, name: "002_routines", sql: MIGRATION_002_ROUTINES }
+      { version: 2, name: "002_routines", sql: MIGRATION_002_ROUTINES },
+      { version: 3, name: "003_chat", sql: MIGRATION_003_CHAT }
     ];
 
     for (const migration of allMigrations) {

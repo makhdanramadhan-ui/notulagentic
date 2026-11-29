@@ -24,6 +24,7 @@ import {
   type BlockInstance,
   type ConnectionRecord,
   type MissedRunItem,
+  type ModelChoice,
   type PermissionEntry,
   type ProviderProfile,
   type RoutinePlan,
@@ -31,16 +32,78 @@ import {
   type RoutineRunRecord,
   type ValidationIssue
 } from "@notulagentic/shared";
-import { useUiStore } from "../store/uiStore";
+import { ModelPicker } from "../components/ModelPicker";
 import { GlassPanel, NeuButton, NeuSegmented } from "../components/ui/Primitives";
+import { useText } from "../i18n/useText";
+import { errorText } from "../lib/errorText";
+import { useUiStore } from "../store/uiStore";
 
-const EXAMPLE_PROMPTS = [
-  "Tiap jam 8 pagi rangkum PDF yang masuk ke email saya kemarin",
-  "Tiap jam 12 malam rangkum grup Telegram Tim Proyek hari ini",
-  "Tiap Jumat jam 5 sore gabungkan semua hasil minggu ini jadi satu laporan",
-  "Kalau ada file Excel baru di folder Laporan, buat statistiknya",
-  "Tiap Senin hitung total invoice minggu lalu, kirim ke Telegram kalau lebih dari 10 juta"
+const EXAMPLE_PROMPTS: Array<[string, string]> = [
+  [
+    "Tiap jam 8 pagi rangkum PDF yang masuk ke email saya kemarin",
+    "Every day at 8 AM, summarize the PDFs that reached my email yesterday"
+  ],
+  [
+    "Tiap jam 12 malam rangkum grup Telegram Tim Proyek hari ini",
+    "Every night at midnight, summarize today's Project Team Telegram group"
+  ],
+  [
+    "Tiap Jumat jam 5 sore gabungkan semua hasil minggu ini jadi satu laporan",
+    "Every Friday at 5 PM, merge this week's results into one report"
+  ],
+  [
+    "Kalau ada file Excel baru di folder Laporan, buat statistiknya",
+    "When a new Excel file lands in the Reports folder, compute its statistics"
+  ],
+  [
+    "Tiap Senin hitung total invoice minggu lalu, kirim ke Telegram kalau lebih dari 10 juta",
+    "Every Monday, total last week's invoices and send it to Telegram if it exceeds 10 million"
+  ]
 ];
+
+const LLM_STEP_BLOCKS = new Set([
+  "process.summarize",
+  "process.extract_tasks",
+  "process.extract_amounts",
+  "process.classify",
+  "process.translate"
+]);
+
+function routineModelChoice(plan: RoutinePlan): ModelChoice | null {
+  for (const step of plan.steps) {
+    if (!LLM_STEP_BLOCKS.has(step.block)) continue;
+    const mode = step.params.mode;
+    if (typeof mode === "string" && mode !== "deterministic") return { profileId: mode, model: "" };
+    if (
+      mode &&
+      typeof mode === "object" &&
+      "kind" in mode &&
+      mode.kind === "llm" &&
+      "profileId" in mode
+    ) {
+      const m = mode as { profileId: string; model?: string; effort?: ModelChoice["effort"] };
+      return { profileId: m.profileId, model: m.model ?? "", effort: m.effort };
+    }
+  }
+  return null;
+}
+
+function withRoutineModel(plan: RoutinePlan, choice: ModelChoice | null): RoutinePlan {
+  const mode = choice
+    ? {
+        kind: "llm" as const,
+        profileId: choice.profileId,
+        model: choice.model || undefined,
+        effort: choice.effort
+      }
+    : "deterministic";
+  return {
+    ...plan,
+    steps: plan.steps.map((step) =>
+      LLM_STEP_BLOCKS.has(step.block) ? { ...step, params: { ...step.params, mode } } : step
+    )
+  };
+}
 
 interface ChatItem {
   id: string;
@@ -91,6 +154,8 @@ function makeDefaultManualPlan(connections: ConnectionRecord[]): RoutinePlan {
 
 export function AutomationScreen() {
   const { lang, setScreen, pushToast } = useUiStore();
+  const tr = useText();
+  const locale = lang === "en" ? "en-US" : "id-ID";
 
   const [routines, setRoutines] = useState<RoutineRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -141,7 +206,7 @@ export function AutomationScreen() {
     void loadAll();
   }, [loadAll]);
 
-  const loadRoutineDetail = useCallback(async (id: string) => {
+  const loadRoutineDetail = useCallback(async (id: string, keepReview = false) => {
     const detail = await window.notulagentic.getRoutine(id);
     setDraftPlan(detail.routine.plan);
     setSelectedRuns(detail.runs);
@@ -154,7 +219,7 @@ export function AutomationScreen() {
         responseType: m.responseType
       }))
     );
-    setPermReviewed(detail.routine.status === "active");
+    if (!keepReview) setPermReviewed(detail.routine.status === "active");
     setDryRunResult(null);
     setPlanDiff(null);
     const val = await window.notulagentic.validateRoutine(detail.routine.plan);
@@ -189,7 +254,13 @@ export function AutomationScreen() {
 
   async function handleEnableLoginItem() {
     await window.notulagentic.setLoginItem(true);
-    pushToast("success", "NotulAgentic diatur berjalan otomatis saat login.");
+    pushToast(
+      "success",
+      tr(
+        "NotulAgentic diatur berjalan otomatis saat login.",
+        "NotulAgentic will start automatically at login."
+      )
+    );
     await handleDismissBanner();
   }
 
@@ -260,7 +331,7 @@ export function AutomationScreen() {
         if (res.validationIssues) setValidationIssues(res.validationIssues);
       }
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     } finally {
       setBuilding(false);
     }
@@ -299,12 +370,15 @@ export function AutomationScreen() {
       pushToast(
         res.run.status === "error" ? "error" : "success",
         res.run.status === "error"
-          ? `Uji coba gagal: ${res.run.error}`
-          : `Uji coba selesai (${res.run.itemsCount} item).`
+          ? tr(`Uji coba gagal: ${res.run.error}`, `Dry run failed: ${res.run.error}`)
+          : tr(
+              `Uji coba selesai (${res.run.itemsCount} item).`,
+              `Dry run finished (${res.run.itemsCount} items).`
+            )
       );
-      await loadRoutineDetail(id);
+      await loadRoutineDetail(id, true);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     } finally {
       setBusyAction(null);
     }
@@ -317,11 +391,14 @@ export function AutomationScreen() {
       const id = await ensureSavedDraft();
       if (!id) return;
       await window.notulagentic.activateRoutine(id);
-      pushToast("success", "Routine aktif dan terpublikasi di n8n.");
+      pushToast(
+        "success",
+        tr("Routine aktif dan terpublikasi di n8n.", "Routine is active and published to n8n.")
+      );
       await loadAll();
       await loadRoutineDetail(id);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     } finally {
       setBusyAction(null);
     }
@@ -332,7 +409,7 @@ export function AutomationScreen() {
     setBusyAction("pause");
     try {
       await window.notulagentic.pauseRoutine(selectedId);
-      pushToast("info", "Routine dijeda.");
+      pushToast("info", tr("Routine dijeda.", "Routine paused."));
       await loadAll();
       await loadRoutineDetail(selectedId);
     } finally {
@@ -348,13 +425,16 @@ export function AutomationScreen() {
       pushToast(
         res.run.status === "error" ? "error" : "success",
         res.run.status === "error"
-          ? `Gagal: ${res.run.error}`
-          : `Routine selesai (${res.run.itemsCount} item diproses).`
+          ? tr(`Gagal: ${res.run.error}`, `Failed: ${res.run.error}`)
+          : tr(
+              `Routine selesai (${res.run.itemsCount} item diproses).`,
+              `Routine finished (${res.run.itemsCount} items processed).`
+            )
       );
       await loadAll();
       await loadRoutineDetail(selectedId);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     } finally {
       setBusyAction(null);
     }
@@ -362,7 +442,10 @@ export function AutomationScreen() {
 
   async function handleDuplicate() {
     if (!draftPlan) return;
-    const copyPlan: RoutinePlan = { ...draftPlan, name: `${draftPlan.name} (Salinan)` };
+    const copyPlan: RoutinePlan = {
+      ...draftPlan,
+      name: tr(`${draftPlan.name} (Salinan)`, `${draftPlan.name} (Copy)`)
+    };
     const created = await window.notulagentic.createRoutine({
       plan: copyPlan,
       allowInvalidDraft: true
@@ -370,7 +453,10 @@ export function AutomationScreen() {
     if (created.routine) {
       setSelectedId(created.routine.id);
       await loadAll();
-      pushToast("success", "Routine diduplikasi sebagai draft.");
+      pushToast(
+        "success",
+        tr("Routine diduplikasi sebagai draft.", "Routine duplicated as a draft.")
+      );
     }
   }
 
@@ -381,7 +467,7 @@ export function AutomationScreen() {
     setDraftPlan(null);
     setSelectedRuns([]);
     await loadAll();
-    pushToast("info", "Routine dihapus.");
+    pushToast("info", tr("Routine dihapus.", "Routine deleted."));
   }
 
   async function handleManualPlanChange(next: RoutinePlan) {
@@ -405,19 +491,25 @@ export function AutomationScreen() {
           >
             <span className="w-2 h-2 rounded-full" style={{ background: schedulerColor }} />
             {missedRuns.length > 0
-              ? `${missedRuns.length} routine terlewat`
+              ? tr(`${missedRuns.length} routine terlewat`, `${missedRuns.length} missed routines`)
               : activeCount > 0
-                ? `Penjadwal aktif · ${activeCount} routine`
-                : "Penjadwal siaga"}
+                ? tr(
+                    `Penjadwal aktif · ${activeCount} routine`,
+                    `Scheduler active · ${activeCount} routines`
+                  )
+                : tr("Penjadwal siaga", "Scheduler idle")}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <NeuButton aria-label="Info self-hosted" onClick={() => setBannerOpen(true)}>
+          <NeuButton
+            aria-label={tr("Info self-hosted", "Self-hosted info")}
+            onClick={() => setBannerOpen(true)}
+          >
             <Info className="w-4 h-4" />
           </NeuButton>
           <NeuButton variant="primary" onClick={handleNewRoutine}>
-            <Plus className="w-4 h-4" /> Routine baru
+            <Plus className="w-4 h-4" /> {tr("Routine baru", "New routine")}
           </NeuButton>
         </div>
       </div>
@@ -431,39 +523,56 @@ export function AutomationScreen() {
           >
             <GlassPanel strong className="p-5 flex flex-col gap-3 border border-indigo-500/40">
               <div className="flex items-center gap-2 font-bold text-[15px]">
-                <Server className="w-4 h-4" /> Routine berjalan di perangkat ini
+                <Server className="w-4 h-4" />{" "}
+                {tr("Routine berjalan di perangkat ini", "Routines run on this device")}
               </div>
               <p className="m-0 text-[13px]" style={{ color: "var(--text-2)" }}>
-                NotulAgentic bersifat self-hosted: tidak ada server kami yang menjalankan routine-mu.
-                Agar routine berjalan sesuai jadwal:
+                {tr(
+                  "NotulAgentic bersifat self-hosted: tidak ada server kami yang menjalankan routine-mu. Agar routine berjalan sesuai jadwal:",
+                  "NotulAgentic is self-hosted: no server of ours runs your routines. For routines to run on schedule:"
+                )}
               </p>
               <ul className="m-0 pl-5 text-[13px] flex flex-col gap-1" style={{ color: "var(--text-2)" }}>
                 <li>
-                  Perangkat harus <strong>menyala dan tidak dalam mode sleep</strong>.
+                  {tr("Perangkat harus", "The device must be")}{" "}
+                  <strong>{tr("menyala dan tidak dalam mode sleep", "on and not asleep")}</strong>.
                 </li>
                 <li>
-                  NotulAgentic harus <strong>terbuka atau berjalan di system tray</strong>.
+                  {tr("NotulAgentic harus", "NotulAgentic must be")}{" "}
+                  <strong>
+                    {tr(
+                      "terbuka atau berjalan di system tray",
+                      "open or running in the system tray"
+                    )}
+                  </strong>
+                  .
                 </li>
                 <li>
-                  Untuk sumber online (email, Telegram), perangkat harus{" "}
-                  <strong>terhubung ke internet</strong>.
+                  {tr(
+                    "Untuk sumber online (email, Telegram), perangkat harus",
+                    "For online sources (email, Telegram), the device must be"
+                  )}{" "}
+                  <strong>{tr("terhubung ke internet", "connected to the internet")}</strong>.
                 </li>
               </ul>
               <p className="m-0 text-[13px]" style={{ color: "var(--text-2)" }}>
-                Jika perangkat mati saat jadwal tiba, routine tidak berjalan. Saat NotulAgentic dibuka
-                lagi, kamu akan ditawari untuk menjalankan routine yang terlewat.
+                {tr(
+                  "Jika perangkat mati saat jadwal tiba, routine tidak berjalan. Saat NotulAgentic dibuka lagi, kamu akan ditawari untuk menjalankan routine yang terlewat.",
+                  "If the device is off when a run is due, the routine does not run. When NotulAgentic opens again, it offers to run missed routines."
+                )}
               </p>
               <p className="m-0 text-[13px]" style={{ color: "var(--text-2)" }}>
-                Khusus Telegram: Telegram hanya menyimpan pesan untuk bot selama{" "}
-                <strong>24 jam</strong>. Jika NotulAgentic mati lebih dari 24 jam, pesan pada rentang
-                itu tidak bisa diambil lagi.
+                {tr(
+                  "Khusus Telegram: Telegram hanya menyimpan pesan untuk bot selama 24 jam. Jika NotulAgentic mati lebih dari 24 jam, pesan pada rentang itu tidak bisa diambil lagi.",
+                  "Telegram only keeps messages for bots for 24 hours. If NotulAgentic is off for longer, messages from that window cannot be fetched."
+                )}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <NeuButton variant="primary" onClick={() => void handleDismissBanner()}>
-                  Saya mengerti
+                  {tr("Saya mengerti", "Got it")}
                 </NeuButton>
                 <NeuButton onClick={() => void handleEnableLoginItem()}>
-                  Atur agar jalan saat login
+                  {tr("Atur agar jalan saat login", "Start at login")}
                 </NeuButton>
               </div>
             </GlassPanel>
@@ -476,9 +585,14 @@ export function AutomationScreen() {
           <div className="flex items-center justify-between gap-2">
             <div className="font-semibold text-[14px] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
-              {missedRuns.length} routine terlewat saat perangkat mati
+              {tr(
+                `${missedRuns.length} routine terlewat saat perangkat mati`,
+                `${missedRuns.length} routines missed while the device was off`
+              )}
             </div>
-            <NeuButton onClick={() => setMissedDialogOpen(false)}>Lewati semua</NeuButton>
+            <NeuButton onClick={() => setMissedDialogOpen(false)}>
+              {tr("Lewati semua", "Skip all")}
+            </NeuButton>
           </div>
           <div className="flex flex-col gap-2">
             {missedRuns.map((m, idx) => (
@@ -488,8 +602,8 @@ export function AutomationScreen() {
                 style={{ background: "var(--bg)" }}
               >
                 <div className="text-[13px]">
-                  <strong>{m.routineName}</strong> · jadwal{" "}
-                  {new Date(m.scheduledFor).toLocaleString("id-ID")}
+                  <strong>{m.routineName}</strong> · {tr("jadwal", "scheduled")}{" "}
+                  {new Date(m.scheduledFor).toLocaleString(locale)}
                 </div>
                 <NeuButton
                   variant="primary"
@@ -499,10 +613,16 @@ export function AutomationScreen() {
                       scheduledFor: m.scheduledFor
                     });
                     setMissedRuns((prev) => prev.filter((_, i) => i !== idx));
-                    pushToast("success", `Run susulan ${m.routineName} dijalankan.`);
+                    pushToast(
+                      "success",
+                      tr(
+                        `Run susulan ${m.routineName} dijalankan.`,
+                        `Catch-up run for ${m.routineName} started.`
+                      )
+                    );
                   }}
                 >
-                  Jalankan sekarang
+                  {tr("Jalankan sekarang", "Run now")}
                 </NeuButton>
               </div>
             ))}
@@ -513,20 +633,21 @@ export function AutomationScreen() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <GlassPanel className="xl:col-span-3 p-4 flex flex-col gap-3">
           <NeuSegmented
-            ariaLabel="Filter routine"
+            ariaLabel={tr("Filter routine", "Filter routines")}
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: "Semua" },
-              { value: "active", label: "Aktif" },
-              { value: "paused", label: "Dijeda" },
-              { value: "issues", label: "Masalah" }
+              { value: "all", label: tr("Semua", "All") },
+              { value: "active", label: tr("Aktif", "Active") },
+              { value: "paused", label: tr("Dijeda", "Paused") },
+              { value: "issues", label: tr("Masalah", "Issues") }
             ]}
           />
 
           {filteredRoutines.length === 0 ? (
             <div className="text-[13px] py-6 text-center" style={{ color: "var(--text-3)" }}>
-              Belum ada routine. Klik <strong>Routine baru</strong> untuk mulai.
+              {tr("Belum ada routine. Klik", "No routines yet. Click")}{" "}
+              <strong>{tr("Routine baru", "New routine")}</strong> {tr("untuk mulai.", "to start.")}
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -577,34 +698,43 @@ export function AutomationScreen() {
         <GlassPanel className="xl:col-span-5 p-4 flex flex-col gap-3 min-h-[520px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <NeuSegmented
-              ariaLabel="Mode penyusun"
+              ariaLabel={tr("Mode penyusun", "Builder mode")}
               value={editorMode}
               onChange={setEditorMode}
               options={[
                 { value: "chat", label: "Chat AI" },
                 { value: "manual", label: "Manual" },
-                { value: "runs", label: `Riwayat (${selectedRuns.length})` }
+                {
+                  value: "runs",
+                  label: tr(`Riwayat (${selectedRuns.length})`, `Runs (${selectedRuns.length})`)
+                }
               ]}
             />
             {selectedRoutine ? (
               <div className="flex items-center gap-1.5">
                 <NeuButton
-                  aria-label="Jalankan sekarang"
+                  aria-label={tr("Jalankan sekarang", "Run now")}
                   disabled={busyAction !== null}
                   onClick={() => void handleRunNow()}
                 >
                   <Play className="w-3.5 h-3.5" />
                 </NeuButton>
-                <NeuButton aria-label="Duplikat" onClick={() => void handleDuplicate()}>
+                <NeuButton
+                  aria-label={tr("Duplikat", "Duplicate")}
+                  onClick={() => void handleDuplicate()}
+                >
                   <Copy className="w-3.5 h-3.5" />
                 </NeuButton>
                 <NeuButton
-                  aria-label="Buka di editor n8n"
+                  aria-label={tr("Buka di editor n8n", "Open in n8n editor")}
                   onClick={() => void window.notulagentic.openN8nEditor()}
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                 </NeuButton>
-                <NeuButton aria-label="Hapus routine" onClick={() => void handleDelete()}>
+                <NeuButton
+                  aria-label={tr("Hapus routine", "Delete routine")}
+                  onClick={() => void handleDelete()}
+                >
                   <Trash2 className="w-3.5 h-3.5" />
                 </NeuButton>
               </div>
@@ -615,14 +745,14 @@ export function AutomationScreen() {
             <div className="flex flex-col gap-3 flex-1">
               <div className="flex flex-col gap-1">
                 <label className="text-[12px] font-medium flex items-center justify-between gap-2">
-                  <span>Model penyusun</span>
+                  <span>{tr("Model penyusun", "Builder model")}</span>
                   <button
                     type="button"
                     className="text-[11px] underline bg-transparent border-0 cursor-pointer"
                     style={{ color: "var(--accent-link)" }}
-                    onClick={() => setScreen("settings")}
+                    onClick={() => setScreen("providers")}
                   >
-                    Kelola Koneksi & Model
+                    {tr("Kelola provider & model", "Manage providers & models")}
                   </button>
                 </label>
                 <select
@@ -631,7 +761,12 @@ export function AutomationScreen() {
                   className="neu-inset px-3 py-2 min-h-[38px] text-[13px]"
                 >
                   {providers.length === 0 ? (
-                    <option value="">Belum ada profil LLM (gunakan tab Manual)</option>
+                    <option value="">
+                      {tr(
+                        "Belum ada provider LLM (pakai tab Manual)",
+                        "No LLM provider yet (use the Manual tab)"
+                      )}
+                    </option>
                   ) : (
                     providers.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -641,8 +776,10 @@ export function AutomationScreen() {
                   )}
                 </select>
                 <span className="text-[11px]" style={{ color: "var(--text-3)" }}>
-                  Model kecil (≤ 8B) bisa salah menyusun rencana. Hasil selalu dicek sistem dan
-                  ditunjukkan ke kamu sebelum aktif.
+                  {tr(
+                    "Model kecil (≤ 8B) bisa salah menyusun rencana. Hasil selalu dicek sistem dan ditunjukkan ke kamu sebelum aktif.",
+                    "Small models (≤ 8B) may build wrong plans. Every plan is validated and shown to you before it goes live."
+                  )}
                 </span>
               </div>
 
@@ -650,10 +787,13 @@ export function AutomationScreen() {
                 {chatItems.length === 0 ? (
                   <div className="flex flex-col gap-2.5 py-4">
                     <div className="text-[13px]" style={{ color: "var(--text-2)" }}>
-                      Ceritakan tugas rutinmu, nanti NotulAgentic yang menyusun langkah-langkahnya.
+                      {tr(
+                        "Ceritakan tugas rutinmu, nanti NotulAgentic yang menyusun langkah-langkahnya.",
+                        "Describe your routine task and NotulAgentic builds the steps."
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {EXAMPLE_PROMPTS.map((ex) => (
+                      {EXAMPLE_PROMPTS.map(([exId, exEn]) => tr(exId, exEn)).map((ex) => (
                         <button
                           key={ex}
                           type="button"
@@ -686,7 +826,7 @@ export function AutomationScreen() {
                       <div className="whitespace-pre-wrap">{m.content}</div>
                       {m.alternative ? (
                         <div className="mt-1.5 text-[12px] opacity-85">
-                          Alternatif: {m.alternative}
+                          {tr("Alternatif", "Alternative")}: {m.alternative}
                         </div>
                       ) : null}
                       {m.options && m.options.length > 0 ? (
@@ -702,8 +842,12 @@ export function AutomationScreen() {
                   ))
                 )}
                 {building ? (
-                  <div className="text-[12px] flex items-center gap-2" style={{ color: "var(--text-3)" }}>
-                    <Sparkles className="w-3.5 h-3.5 animate-pulse" /> Menyusun dan memeriksa rencana...
+                  <div
+                    className="text-[12px] flex items-center gap-2"
+                    style={{ color: "var(--text-3)" }}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 animate-pulse" />{" "}
+                    {tr("Menyusun dan memeriksa rencana...", "Building and checking the plan...")}
                   </div>
                 ) : null}
               </div>
@@ -719,7 +863,10 @@ export function AutomationScreen() {
                       void handleSendChat();
                     }
                   }}
-                  placeholder="Tulis permintaan routine… (Enter untuk kirim)"
+                  placeholder={tr(
+                    "Tulis permintaan routine… (Enter untuk kirim)",
+                    "Describe the routine… (Enter to send)"
+                  )}
                   className="neu-inset px-3 py-2 text-[13px] flex-1 resize-none"
                 />
                 <NeuButton
@@ -737,12 +884,13 @@ export function AutomationScreen() {
             <div className="flex flex-col gap-3 text-[13px]">
               {!draftPlan ? (
                 <NeuButton variant="primary" onClick={handleNewRoutine}>
-                  <Wrench className="w-4 h-4" /> Mulai susun rencana manual
+                  <Wrench className="w-4 h-4" />{" "}
+                  {tr("Mulai susun rencana manual", "Start a manual plan")}
                 </NeuButton>
               ) : (
                 <>
                   <label className="flex flex-col gap-1">
-                    Nama routine
+                    {tr("Nama routine", "Routine name")}
                     <input
                       value={draftPlan.name}
                       onChange={(e) =>
@@ -753,7 +901,7 @@ export function AutomationScreen() {
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="flex flex-col gap-1">
-                      Pemicu
+                      {tr("Pemicu", "Trigger")}
                       <select
                         value={draftPlan.trigger.block}
                         onChange={(e) => {
@@ -771,13 +919,13 @@ export function AutomationScreen() {
                       >
                         {BLOCK_CATALOG.filter((b) => b.kind === "trigger").map((b) => (
                           <option key={b.id} value={b.id}>
-                            {b.title}
+                            {lang === "en" ? b.titleEn : b.title}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label className="flex flex-col gap-1">
-                      Jam (HH:mm)
+                      {tr("Jam (HH:mm)", "Time (HH:mm)")}
                       <input
                         value={String(draftPlan.trigger.params.time ?? "08:00")}
                         onChange={(e) =>
@@ -795,7 +943,12 @@ export function AutomationScreen() {
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <div className="font-semibold">Langkah balok ({draftPlan.steps.length})</div>
+                    <div className="font-semibold">
+                      {tr(
+                        `Langkah balok (${draftPlan.steps.length})`,
+                        `Block steps (${draftPlan.steps.length})`
+                      )}
+                    </div>
                     {draftPlan.steps.map((step, idx) => (
                       <div
                         key={step.id}
@@ -807,7 +960,7 @@ export function AutomationScreen() {
                         </span>
                         {step.block !== "output.history" ? (
                           <NeuButton
-                            aria-label={`Hapus ${step.block}`}
+                            aria-label={tr(`Hapus ${step.block}`, `Remove ${step.block}`)}
                             onClick={() =>
                               void handleManualPlanChange({
                                 ...draftPlan,
@@ -828,7 +981,7 @@ export function AutomationScreen() {
                       >
                         {BLOCK_CATALOG.filter((b) => b.kind !== "trigger").map((b) => (
                           <option key={b.id} value={b.id}>
-                            {b.kind}: {b.title} ({b.id})
+                            {b.kind}: {lang === "en" ? b.titleEn : b.title} ({b.id})
                           </option>
                         ))}
                       </select>
@@ -851,7 +1004,7 @@ export function AutomationScreen() {
                           void handleManualPlanChange({ ...draftPlan, steps: nextSteps });
                         }}
                       >
-                        <Plus className="w-4 h-4" /> Tambah
+                        <Plus className="w-4 h-4" /> {tr("Tambah", "Add")}
                       </NeuButton>
                     </div>
                   </div>
@@ -864,7 +1017,7 @@ export function AutomationScreen() {
             <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto" aria-live="polite">
               {selectedRuns.length === 0 ? (
                 <div className="text-[13px] py-6 text-center" style={{ color: "var(--text-3)" }}>
-                  Belum ada riwayat run untuk routine ini.
+                  {tr("Belum ada riwayat run untuk routine ini.", "No runs for this routine yet.")}
                 </div>
               ) : (
                 selectedRuns.map((run) => (
@@ -878,10 +1031,12 @@ export function AutomationScreen() {
                         {run.triggerKind} · {run.status}
                       </span>
                       <span style={{ color: "var(--text-3)" }}>
-                        {new Date(run.startedAt).toLocaleString("id-ID")}
+                        {new Date(run.startedAt).toLocaleString(locale)}
                       </span>
                     </div>
-                    <div>Item diproses: {run.itemsCount}</div>
+                    <div>
+                      {tr("Item diproses", "Items processed")}: {run.itemsCount}
+                    </div>
                     {run.error ? <div className="text-red-500">{run.error}</div> : null}
                     {run.jobIds.length > 0 ? (
                       <button
@@ -890,7 +1045,10 @@ export function AutomationScreen() {
                         className="self-start underline bg-transparent border-0 cursor-pointer p-0 text-[12px]"
                         style={{ color: "var(--accent-link)" }}
                       >
-                        Lihat hasil di Riwayat ({run.jobIds.length})
+                        {tr(
+                          `Lihat hasil di Riwayat (${run.jobIds.length})`,
+                          `View results in History (${run.jobIds.length})`
+                        )}
                       </button>
                     ) : null}
                   </div>
@@ -902,12 +1060,15 @@ export function AutomationScreen() {
 
         <GlassPanel className="xl:col-span-4 p-4 flex flex-col gap-3">
           <h2 className="text-[15px] font-bold m-0 flex items-center gap-2">
-            <CalendarClock className="w-4 h-4" /> Pratinjau Rencana
+            <CalendarClock className="w-4 h-4" /> {tr("Pratinjau rencana", "Plan preview")}
           </h2>
 
           {!draftPlan ? (
             <div className="text-[13px] py-8 text-center" style={{ color: "var(--text-3)" }}>
-              Rencana balok akan muncul di sini setelah disusun lewat chat atau tab Manual.
+              {tr(
+                "Rencana balok akan muncul di sini setelah disusun lewat chat atau tab Manual.",
+                "The block plan appears here once built through chat or the Manual tab."
+              )}
             </div>
           ) : (
             <>
@@ -930,10 +1091,10 @@ export function AutomationScreen() {
                       }}
                     >
                       <div className="flex items-center justify-between gap-2 font-semibold">
-                        <span>{def ? def.title : blk.block}</span>
+                        <span>{def ? (lang === "en" ? def.titleEn : def.title) : blk.block}</span>
                         {isAdded ? (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20">
-                            Baru
+                            {tr("Baru", "New")}
                           </span>
                         ) : null}
                       </div>
@@ -945,10 +1106,37 @@ export function AutomationScreen() {
                 })}
               </div>
 
+              <div
+                className="p-3.5 rounded-[14px] border flex flex-col gap-2 text-[12px]"
+                style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+              >
+                <div className="font-semibold flex items-center gap-1.5">
+                  <Bot className="w-4 h-4" />{" "}
+                  {tr("Model AI untuk routine ini", "AI model for this routine")}
+                </div>
+                <div style={{ color: "var(--text-3)" }}>
+                  {tr(
+                    "Dipakai oleh langkah ringkas, ekstrak tugas, klasifikasi, dan terjemah. Pilih Tanpa LLM agar routine tetap offline.",
+                    "Used by the summarize, extract tasks, classify, and translate steps. Choose Without LLM to keep the routine offline."
+                  )}
+                </div>
+                <ModelPicker
+                  providers={providers}
+                  value={routineModelChoice(draftPlan)}
+                  allowNone
+                  onChange={(next) =>
+                    void handleManualPlanChange(withRoutineModel(draftPlan, next))
+                  }
+                />
+              </div>
+
               {validationIssues.length > 0 ? (
                 <div className="p-3 rounded-[12px] bg-red-500/10 border border-red-500/30 text-[12px] flex flex-col gap-1">
                   <div className="font-semibold text-red-500">
-                    Validasi ({validationIssues.length} masalah):
+                    {tr(
+                      `Validasi (${validationIssues.length} masalah):`,
+                      `Validation (${validationIssues.length} issues):`
+                    )}
                   </div>
                   {validationIssues.map((iss, idx) => (
                     <div key={idx}>• {iss.message}</div>
@@ -962,7 +1150,11 @@ export function AutomationScreen() {
                   style={{ background: "var(--bg)", borderColor: "var(--accent)" }}
                 >
                   <div className="font-semibold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Pratinjau Uji Coba ({dryRunResult.itemsCount} item)
+                    <CheckCircle2 className="w-3.5 h-3.5" />{" "}
+                    {tr(
+                      `Pratinjau uji coba (${dryRunResult.itemsCount} item)`,
+                      `Dry run preview (${dryRunResult.itemsCount} items)`
+                    )}
                   </div>
                   {dryRunResult.outputs.map((o, idx) => (
                     <div key={idx} className="whitespace-pre-wrap" style={{ color: "var(--text-2)" }}>
@@ -977,7 +1169,7 @@ export function AutomationScreen() {
                 style={{ background: "var(--bg)", borderColor: "var(--border)" }}
               >
                 <div className="font-semibold flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4" /> Kartu Izin
+                  <ShieldCheck className="w-4 h-4" /> {tr("Kartu izin", "Permission card")}
                 </div>
                 {(permissions.length > 0
                   ? permissions
@@ -985,7 +1177,10 @@ export function AutomationScreen() {
                       {
                         key: "never",
                         category: "never",
-                        label: "Tidak akan menghapus, memindahkan, atau mengubah email maupun file apa pun"
+                        label: tr(
+                          "Tidak akan menghapus, memindahkan, atau mengubah email maupun file apa pun",
+                          "Never deletes, moves, or edits any email or file"
+                        )
                       }
                     ]
                 ).map((perm) => (
@@ -999,17 +1194,20 @@ export function AutomationScreen() {
                     checked={permReviewed}
                     onChange={(e) => setPermReviewed(e.target.checked)}
                   />
-                  Saya sudah meninjau izin ini
+                  {tr("Saya sudah meninjau izin ini", "I have reviewed these permissions")}
                 </label>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <NeuButton disabled={busyAction !== null} onClick={() => void handleDryRun()}>
-                  <Bot className="w-4 h-4" /> {busyAction === "dry-run" ? "Menguji..." : "Uji coba"}
+                  <Bot className="w-4 h-4" />{" "}
+                  {busyAction === "dry-run"
+                    ? tr("Menguji...", "Testing...")
+                    : tr("Uji coba", "Dry run")}
                 </NeuButton>
                 {selectedRoutine?.status === "active" ? (
                   <NeuButton disabled={busyAction !== null} onClick={() => void handlePause()}>
-                    <Pause className="w-4 h-4" /> Jeda
+                    <Pause className="w-4 h-4" /> {tr("Jeda", "Pause")}
                   </NeuButton>
                 ) : (
                   <NeuButton
@@ -1018,7 +1216,9 @@ export function AutomationScreen() {
                     onClick={() => void handleActivate()}
                   >
                     <Play className="w-4 h-4" />{" "}
-                    {busyAction === "activate" ? "Memasang..." : "Aktifkan"}
+                    {busyAction === "activate"
+                      ? tr("Memasang...", "Deploying...")
+                      : tr("Aktifkan", "Activate")}
                   </NeuButton>
                 )}
               </div>

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { InputTypeSchema, ResultModeSchema } from "./result.js";
+import { InputTypeSchema, ReasoningEffortSchema, ResultModeSchema } from "./result.js";
 
 export const JobStatusSchema = z.enum(["queued", "running", "completed", "failed", "cancelled"]);
 export type JobStatus = z.infer<typeof JobStatusSchema>;
@@ -58,6 +58,7 @@ export type JobEvent = z.infer<typeof JobEventSchema>;
 export const PresetIdSchema = z.enum([
   "ollama",
   "lmstudio",
+  "9router",
   "groq",
   "gemini",
   "openrouter",
@@ -65,6 +66,19 @@ export const PresetIdSchema = z.enum([
   "anthropic",
   "deepseek",
   "mistral",
+  "xai",
+  "together",
+  "fireworks",
+  "cerebras",
+  "sambanova",
+  "nvidia",
+  "huggingface",
+  "github",
+  "perplexity",
+  "moonshot",
+  "dashscope",
+  "zhipu",
+  "cohere",
   "custom"
 ]);
 export type PresetId = z.infer<typeof PresetIdSchema>;
@@ -76,8 +90,30 @@ export const ProviderProfileSchema = z.object({
   baseUrl: z.string().url(),
   apiKeyRef: z.string().optional(),
   defaultModel: z.string().min(1),
+  defaultEffort: ReasoningEffortSchema.optional(),
   contextWindow: z.number().int().positive().optional(),
   supportsJsonMode: z.boolean().optional(),
   supportsTranscription: z.boolean().optional()
 });
 export type ProviderProfile = z.infer<typeof ProviderProfileSchema>;
+
+export const ProviderModelSchema = z.object({
+  id: z.string().min(1),
+  contextWindow: z.number().int().positive().optional()
+});
+export type ProviderModel = z.infer<typeof ProviderModelSchema>;
+
+export const ModelChoiceSchema = z.object({
+  profileId: z.string().min(1),
+  model: z.string().min(1),
+  effort: ReasoningEffortSchema.optional()
+});
+export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
+
+export const ModelAssignmentsSchema = z.object({
+  document: ModelChoiceSchema.nullable().default(null),
+  data: ModelChoiceSchema.nullable().default(null),
+  meeting: ModelChoiceSchema.nullable().default(null),
+  chat: ModelChoiceSchema.nullable().default(null)
+});
+export type ModelAssignments = z.infer<typeof ModelAssignmentsSchema>;

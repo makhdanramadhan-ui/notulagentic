@@ -26,6 +26,20 @@ Deterministic mode and OpenAI-compatible LLM mode are supported for documents, s
 | Automation Routines | Manual block builder for scheduled folder, email (IMAP/SMTP), Telegram, WhatsApp export folder, and local history routines with deterministic summaries and stats | Natural-language chat builder that plans routines from validated blocks with automatic repair, permission review card, and dry-run preview |
 | Export | DOCX, Markdown, and clipboard copy | Same |
 
+### Connect Provider
+
+The **Connect Provider** page manages everything model-related in one place:
+
+- **Providers:** add any preset below (or any OpenAI-compatible endpoint), with step-by-step setup guides. The model list is fetched live from the provider, including each model's context window when the provider reports it.
+- **Reasoning effort:** choose `none` to `xhigh` per provider, per workflow, or per routine. When an effort is set, temperature is not sent and extra output tokens are reserved for reasoning.
+- **Model per workflow:** assign a provider, model, and effort to each input type (document, data, meeting, chat). The Ready screen preselects it, and each automation routine can pick its own model.
+- **Chat & sessions:** saved chat sessions with any connected model, a live context meter (system, skill, attachments, history), manual **Compact**, automatic compaction at 85% of the context window, and History results attachable as context.
+- **Skills:** built-in skills (formal minutes, short email, task list, explain simply) plus your own reusable instructions.
+
+### First launch
+
+The app opens immediately while the local engine and n8n start in the background (2 to 4 minutes on the very first launch, about 15 seconds afterwards). A welcome guide lets you choose English or Indonesian for the whole interface and explains, step by step, how to get an LLM working: free cloud tiers, local models, 9Router, or paid APIs.
+
 ### Automation Routines (self-hosted)
 
 Routines run locally on your machine via embedded n8n and Engine—no external NotulAgentic server is involved. Your machine must stay powered on and awake (with NotulAgentic open or minimized to the system tray) for scheduled runs to execute. If the machine was off when a run was due, NotulAgentic offers to run or skip missed schedules on next launch. All credentials (IMAP/SMTP app passwords, Telegram bot tokens, LLM keys) are encrypted with OS `safeStorage` and never stored in n8n or plain-text SQLite.
@@ -91,15 +105,10 @@ Free tiers and quotas are set by each provider and can change at any time.
 
 | Provider | Category |
 |---|---|
-| Ollama | Local |
-| LM Studio | Local |
-| Groq | Cloud (free tier available) |
-| Google Gemini | Cloud (free tier available) |
-| OpenRouter | Cloud (free models available) |
-| OpenAI | Paid |
-| Anthropic | Paid |
-| DeepSeek | Paid |
-| Mistral | Paid |
+| Ollama, LM Studio | Local |
+| 9Router | Router (local or self-hosted) |
+| Groq, Google Gemini, OpenRouter, Cerebras, SambaNova, NVIDIA NIM, Hugging Face, GitHub Models | Cloud (free tier available) |
+| OpenAI, Anthropic, DeepSeek, Mistral, xAI Grok, Together AI, Fireworks AI, Perplexity, Moonshot Kimi, Alibaba Qwen (DashScope), Zhipu GLM, Cohere | Paid |
 | Custom (OpenAI-compatible) | User-defined |
 
 ## Installation
@@ -173,6 +182,7 @@ Multi-model local and cloud comparison runs (2 local models + 2 cloud models) wi
 - [x] **M5 — Evaluation and polish**: `pnpm eval` runner + deterministic baseline report, `resources/models.json`, side-by-side Compare screen (`S6`), Workflow screen (`S9`).
 - [x] **M6 — Release**: GitHub Actions CI on Windows, macOS, and Linux; installers for all three; in-app updates. Pending: code signing, multi-model benchmark table, usability test log, and demo video.
 - [x] **v1.1 — Automation Routines**: block catalog, plan validator, permission card, dry run, n8n deployment, missed-run handling, system tray, and the chat builder.
+- [x] **v1.2 — Connect Provider**: 24 provider presets including 9Router, live model lists, reasoning effort, model per workflow and per routine, chat sessions with context meter, compaction and skills, English/Indonesian UI, non-blocking startup, and a welcome guide.
 
 ## Contributing
 

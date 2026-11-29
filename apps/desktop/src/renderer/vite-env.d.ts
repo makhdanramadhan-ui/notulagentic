@@ -2,6 +2,14 @@
 import type {
   AllowedFolder,
   BuilderResponse,
+  ChatSession,
+  ChatSessionDetail,
+  CreateChatSession,
+  ModelAssignments,
+  ProviderModel,
+  Skill,
+  SkillInput,
+  UpdateChatSession,
   ConnectionRecord,
   CreateJobRequest,
   JobEvent,
@@ -51,7 +59,7 @@ export interface UpdateState {
 export interface ProviderPresetInfo {
   id: PresetId;
   label: string;
-  category: "local" | "free_tier" | "paid" | "custom";
+  category: "local" | "router" | "free_tier" | "paid" | "custom";
   baseUrl: string;
   defaultModel: string;
   defaultContextWindow: number;
@@ -68,6 +76,7 @@ interface NotulAgenticApi {
   runHelloSpike: (message: string) => Promise<SpikeHelloResponse>;
   openN8nEditor: () => Promise<boolean>;
   openFileDialog: () => Promise<string | null>;
+  getPathForFile: (file: File) => string;
   detectFile: (filePath: string) => Promise<DetectedFileInfo>;
   createJob: (payload: CreateJobRequest) => Promise<JobRecord>;
   listJobs: (filter?: {
@@ -103,10 +112,12 @@ interface NotulAgenticApi {
     lmstudio: { available: boolean; models: string[] };
   }>;
   listProviderModels: (payload: {
-    baseUrl: string;
+    baseUrl?: string;
     apiKeyRef?: string;
     apiKey?: string;
-  }) => Promise<string[]>;
+    preset?: PresetId;
+    profileId?: string;
+  }) => Promise<ProviderModel[]>;
   testLlmConnection: (payload: {
     profile: ProviderProfile;
     apiKey?: string;
@@ -117,6 +128,18 @@ interface NotulAgenticApi {
     apiKey?: string;
   }) => Promise<ProviderProfile>;
   deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
+  listChatSessions: () => Promise<ChatSession[]>;
+  createChatSession: (payload: CreateChatSession) => Promise<ChatSessionDetail>;
+  getChatSession: (id: string) => Promise<ChatSessionDetail>;
+  updateChatSession: (id: string, patch: UpdateChatSession) => Promise<ChatSessionDetail>;
+  deleteChatSession: (id: string) => Promise<boolean>;
+  sendChatMessage: (id: string, content: string) => Promise<ChatSessionDetail>;
+  compactChatSession: (id: string) => Promise<ChatSessionDetail>;
+  listSkills: () => Promise<Skill[]>;
+  saveSkill: (id: string | null, input: SkillInput) => Promise<Skill>;
+  deleteSkill: (id: string) => Promise<boolean>;
+  getModelAssignments: () => Promise<ModelAssignments>;
+  setModelAssignments: (assignments: ModelAssignments) => Promise<ModelAssignments>;
   getSetting: <T = unknown>(key: string) => Promise<T | null>;
   setSetting: (key: string, value: unknown) => Promise<boolean>;
   getUpdateState: () => Promise<UpdateState>;

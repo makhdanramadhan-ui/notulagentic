@@ -2,7 +2,8 @@ import { useEffect, useState, type DragEvent } from "react";
 import { FileSpreadsheet, FileText, MessageSquare, Mic, Upload } from "lucide-react";
 import { motion } from "motion/react";
 import type { JobRecord } from "@notulagentic/shared";
-import { TRANSLATIONS } from "../i18n/translations";
+import { useText } from "../i18n/useText";
+import { errorText } from "../lib/errorText";
 import { useUiStore } from "../store/uiStore";
 import { GlassPanel, Modal, ModeBadge, NeuButton } from "../components/ui/Primitives";
 import { TradeoffTable } from "../components/ui/DataViews";
@@ -18,11 +19,20 @@ function inputIcon(type: JobRecord["inputType"]) {
 
 export function HomeScreen() {
   const { lang, setSelectedFile, setScreen, setActiveJob, pushToast } = useUiStore();
-  const t = TRANSLATIONS[lang];
+  const locale = lang === "en" ? "en-US" : "id-ID";
+  const tr = useText();
   const [recentJobs, setRecentJobs] = useState<JobRecord[]>([]);
   const [dragging, setDragging] = useState(false);
   const [waGuideOpen, setWaGuideOpen] = useState(false);
   const [tradeoffOpen, setTradeoffOpen] = useState(false);
+  const [hasProvider, setHasProvider] = useState(false);
+
+  useEffect(() => {
+    void window.notulagentic
+      .listProviders()
+      .then((list) => setHasProvider(list.length > 0))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     void window.notulagentic
@@ -39,7 +49,7 @@ export function HomeScreen() {
       setSelectedFile({ filePath, fileName, detected });
       setScreen("ready");
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -53,11 +63,18 @@ export function HomeScreen() {
   async function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files[0] as (File & { path?: string }) | undefined;
-    if (file?.path) {
-      await selectFilePath(file.path);
+    const file = e.dataTransfer.files[0];
+    const filePath = file ? window.notulagentic.getPathForFile(file) : "";
+    if (filePath) {
+      await selectFilePath(filePath);
     } else {
-      pushToast("warning", "Gunakan tombol Pilih file untuk memilih dokumen dari komputer.");
+      pushToast(
+        "warning",
+        tr(
+          "Gunakan tombol Pilih file untuk memilih dokumen dari komputer.",
+          "Use Choose file to pick a document from your computer."
+        )
+      );
     }
   }
 
@@ -67,7 +84,7 @@ export function HomeScreen() {
       setActiveJob(jobId, data.job, data.result);
       setScreen("result");
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -75,14 +92,31 @@ export function HomeScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight m-0">{t.greeting}</h1>
+          <h1 className="text-[26px] font-bold tracking-tight m-0">
+            {tr("Rangkum file kantor secara lokal", "Summarize office files locally")}
+          </h1>
           <p className="text-[14px] m-0 mt-1" style={{ color: "var(--text-2)" }}>
-            100% lokal di perangkat Anda. Angka dihitung kode, setiap poin memiliki sumber.
+            {tr(
+              "Diproses di perangkat Anda. Angka dihitung kode, setiap poin memiliki sumber.",
+              "Processed on your device. Numbers are computed by code, and every point cites its source."
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <ModeBadge mode={{ kind: "deterministic" }} label={t.modeDeterministic} />
-          <NeuButton onClick={() => setTradeoffOpen(true)}>{t.compareModes}</NeuButton>
+          {hasProvider ? null : (
+            <NeuButton onClick={() => setScreen("providers")}>
+              {tr("Pakai LLM", "Use an LLM")}
+            </NeuButton>
+          )}
+          <ModeBadge
+            mode={{ kind: "deterministic" }}
+            label={
+              hasProvider ? tr("LLM tersambung", "LLM connected") : tr("Tanpa LLM", "Without LLM")
+            }
+          />
+          <NeuButton onClick={() => setTradeoffOpen(true)}>
+            {tr("Lihat perbedaannya", "See the difference")}
+          </NeuButton>
         </div>
       </div>
 
@@ -119,54 +153,62 @@ export function HomeScreen() {
         >
           <Upload className="w-7 h-7" />
         </motion.div>
-        <div className="text-[17px] font-semibold">{t.dropzoneTitle}</div>
+        <div className="text-[17px] font-semibold">
+          {tr("Tarik file ke sini atau pilih file", "Drop a file here or choose a file")}
+        </div>
         <div className="text-[13px] max-w-md" style={{ color: "var(--text-2)" }}>
-          {t.dropzoneHint}
+          {tr(
+            "PDF, DOCX, PPTX, TXT, MD, XLSX, CSV, atau ekspor WhatsApp (.txt / .zip)",
+            "PDF, DOCX, PPTX, TXT, MD, XLSX, CSV, or exported WhatsApp chat (.txt / .zip)"
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 mt-1 text-[13px]" style={{ color: "var(--text-3)" }}>
           <span
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
             style={{ background: "var(--glass)", borderColor: "var(--border)" }}
           >
-            <FileText className="w-3.5 h-3.5" /> {t.typeDocument}
+            <FileText className="w-3.5 h-3.5" /> {tr("Dokumen", "Document")}
           </span>
           <span
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
             style={{ background: "var(--glass)", borderColor: "var(--border)" }}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> {t.typeData}
+            <FileSpreadsheet className="w-3.5 h-3.5" /> {tr("Data", "Data")}
           </span>
           <span
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
             style={{ background: "var(--glass)", borderColor: "var(--border)" }}
           >
-            <Mic className="w-3.5 h-3.5" /> {t.typeMeeting}
+            <Mic className="w-3.5 h-3.5" /> {tr("Rapat", "Meeting")}
           </span>
           <span
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border"
             style={{ background: "var(--glass)", borderColor: "var(--border)" }}
           >
-            <MessageSquare className="w-3.5 h-3.5" /> {t.typeChat}
+            <MessageSquare className="w-3.5 h-3.5" /> {tr("Chat", "Chat")}
           </span>
         </div>
       </motion.div>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-[18px] font-semibold m-0">{t.recentResults}</h2>
+        <h2 className="text-[18px] font-semibold m-0">{tr("Hasil terbaru", "Recent results")}</h2>
         <button
           type="button"
           onClick={() => setWaGuideOpen(true)}
           className="bg-transparent border-0 text-[13px] font-medium underline cursor-pointer"
           style={{ color: "var(--accent-link)" }}
         >
-          {t.waGuideLink}
+          {tr("Cara ekspor chat WhatsApp", "How to export WhatsApp chat")}
         </button>
       </div>
 
       {recentJobs.length === 0 ? (
         <GlassPanel className="p-8 text-center">
           <p className="m-0 text-[14px]" style={{ color: "var(--text-2)" }}>
-            {t.emptyHistory}
+            {tr(
+              "Belum ada hasil. Tarik file pertama ke sini.",
+              "No results yet. Drop your first file here."
+            )}
           </p>
         </GlassPanel>
       ) : (
@@ -193,7 +235,7 @@ export function HomeScreen() {
                 <div className="min-w-0">
                   <div className="font-semibold text-[14px] truncate">{job.fileName}</div>
                   <div className="font-mono-num text-[12px] mt-1" style={{ color: "var(--text-3)" }}>
-                    {new Date(job.createdAt).toLocaleString("id-ID")}
+                    {new Date(job.createdAt).toLocaleString(locale)}
                   </div>
                 </div>
               </div>
@@ -203,14 +245,32 @@ export function HomeScreen() {
         </div>
       )}
 
-      <Modal open={waGuideOpen} title={t.waGuideTitle} onClose={() => setWaGuideOpen(false)}>
+      <Modal
+        open={waGuideOpen}
+        title={tr("Cara ekspor chat WhatsApp", "How to export WhatsApp chat")}
+        onClose={() => setWaGuideOpen(false)}
+      >
         <div className="flex flex-col gap-3 text-[14px]">
-          <p className="m-0">{t.waGuideAndroid}</p>
-          <p className="m-0">{t.waGuideIos}</p>
+          <p className="m-0">
+            {tr(
+              "Android: Buka grup → ikon titik tiga → Lainnya → Ekspor chat → Tanpa media.",
+              "Android: Open chat → More menu (⋮) → More → Export chat → Without media."
+            )}
+          </p>
+          <p className="m-0">
+            {tr(
+              "iPhone: Buka grup → ketuk nama grup → Ekspor Chat → Tanpa Media.",
+              "iPhone: Open chat → tap group name → Export Chat → Without Media."
+            )}
+          </p>
         </div>
       </Modal>
 
-      <Modal open={tradeoffOpen} title={t.compareModes} onClose={() => setTradeoffOpen(false)}>
+      <Modal
+        open={tradeoffOpen}
+        title={tr("Lihat perbedaannya", "See the difference")}
+        onClose={() => setTradeoffOpen(false)}
+      >
         <TradeoffTable />
       </Modal>
     </div>

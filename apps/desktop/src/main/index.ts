@@ -4,12 +4,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import electron from "electron";
 import type {
+  ChatSession,
+  ChatSessionDetail,
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  ModelAssignments,
+  ProviderModel,
   ProviderProfile,
   Result,
-  RuntimeStatus
+  RuntimeStatus,
+  Skill
 } from "@notulagentic/shared";
 import {
   resolveSupervisorPaths,
@@ -30,6 +35,7 @@ const {
   powerSaveBlocker,
   safeStorage,
   session,
+  shell,
   Tray
 } = electron;
 
@@ -149,8 +155,8 @@ async function engineJson<T>(endpoint: string, init: RequestInit = {}): Promise<
   if (!res.ok) {
     let msg = text;
     try {
-      const parsed = JSON.parse(text) as { error?: string };
-      if (parsed.error) msg = parsed.error;
+      const parsed = JSON.parse(text) as { error?: string; message?: string };
+      if (parsed.message || parsed.error) msg = parsed.message || parsed.error || msg;
     } catch {
       // keep raw text
     }
@@ -171,18 +177,26 @@ async function startRuntime(): Promise<RuntimeStatus> {
     resourcesPath: process.resourcesPath,
     userDataDir
   });
+  let keysSynced = false;
   supervisor = new RuntimeSupervisor({
     paths,
     webhookSecret: secrets.webhookSecret,
     ownerCredentials: secrets.owner,
-    onStatus: broadcastStatus,
+    onStatus: (next) => {
+      if (next.engine === "ready" && !keysSynced) {
+        keysSynced = true;
+        void syncProviderKeysToEngine(userDataDir).catch((err: unknown) => {
+          keysSynced = false;
+          console.error("[keys] sync failed", err);
+        });
+      }
+      broadcastStatus(next);
+    },
     onLog: (source, line) => {
       if (line) console.log(`[${source}] ${line}`);
     }
   });
-  const status = await supervisor.start();
-  await syncProviderKeysToEngine(userDataDir);
-  return status;
+  return supervisor.start();
 }
 
 function createWindow(): void {
@@ -203,6 +217,10 @@ function createWindow(): void {
     }
   });
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
   void mainWindow.loadFile(path.join(desktopDir, "dist", "renderer", "index.html"));
 
   mainWindow.on("close", (event) => {
@@ -547,8 +565,17 @@ ipcMain.handle("llm:detect-local", async () => {
 
 ipcMain.handle(
   "llm:list-models",
-  async (_event, payload: { baseUrl: string; apiKeyRef?: string; apiKey?: string }) => {
-    const res = await engineJson<{ ok: true; models: string[] }>("/llm/models", {
+  async (
+    _event,
+    payload: {
+      baseUrl?: string;
+      apiKeyRef?: string;
+      apiKey?: string;
+      preset?: string;
+      profileId?: string;
+    }
+  ) => {
+    const res = await engineJson<{ ok: true; models: ProviderModel[] }>("/llm/models", {
       method: "POST",
       body: JSON.stringify(payload)
     });
@@ -620,6 +647,62 @@ ipcMain.handle("settings:set", async (_event, key: string, value: unknown) => {
     body: JSON.stringify({ value })
   });
   return true;
+});
+
+function jsonInit(method: string, body?: unknown): RequestInit {
+  return { method, body: body === undefined ? undefined : JSON.stringify(body) };
+}
+
+const chatPath = (id: string) => `/chat/sessions/${encodeURIComponent(id)}`;
+
+ipcMain.handle("chat:list", async () => {
+  const res = await engineJson<{ ok: true; sessions: ChatSession[] }>("/chat/sessions");
+  return res.sessions;
+});
+ipcMain.handle("chat:create", (_event, payload: unknown) =>
+  engineJson<ChatSessionDetail>("/chat/sessions", jsonInit("POST", payload))
+);
+ipcMain.handle("chat:get", (_event, id: string) => engineJson<ChatSessionDetail>(chatPath(id)));
+ipcMain.handle("chat:update", (_event, id: string, patch: unknown) =>
+  engineJson<ChatSessionDetail>(chatPath(id), jsonInit("PATCH", patch))
+);
+ipcMain.handle("chat:delete", async (_event, id: string) => {
+  await engineJson(chatPath(id), jsonInit("DELETE"));
+  return true;
+});
+ipcMain.handle("chat:send", (_event, id: string, content: string) =>
+  engineJson<ChatSessionDetail>(`${chatPath(id)}/messages`, jsonInit("POST", { content }))
+);
+ipcMain.handle("chat:compact", (_event, id: string) =>
+  engineJson<ChatSessionDetail>(`${chatPath(id)}/compact`, jsonInit("POST", {}))
+);
+
+ipcMain.handle("skills:list", async () => {
+  const res = await engineJson<{ ok: true; skills: Skill[] }>("/skills");
+  return res.skills;
+});
+ipcMain.handle("skills:save", async (_event, id: string | null, input: unknown) => {
+  const res = await engineJson<{ ok: true; skill: Skill }>(
+    id ? `/skills/${encodeURIComponent(id)}` : "/skills",
+    jsonInit(id ? "PATCH" : "POST", input)
+  );
+  return res.skill;
+});
+ipcMain.handle("skills:delete", async (_event, id: string) => {
+  await engineJson(`/skills/${encodeURIComponent(id)}`, jsonInit("DELETE"));
+  return true;
+});
+
+ipcMain.handle("models:assignments-get", async () => {
+  const res = await engineJson<{ ok: true; assignments: ModelAssignments }>("/model-assignments");
+  return res.assignments;
+});
+ipcMain.handle("models:assignments-set", async (_event, assignments: ModelAssignments) => {
+  const res = await engineJson<{ ok: true; assignments: ModelAssignments }>(
+    "/model-assignments",
+    jsonInit("PUT", assignments)
+  );
+  return res.assignments;
 });
 
 ipcMain.handle("n8n:open-editor", async () => {

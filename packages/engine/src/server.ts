@@ -6,6 +6,7 @@ import {
   EngineHealthSchema,
   InputTypeSchema,
   JobStatusSchema,
+  PresetIdSchema,
   ProviderProfileSchema,
   SpikeHelloRequestSchema,
   SpikeHelloResponseSchema,
@@ -16,6 +17,7 @@ import { exportResultToDocx } from "./export/docx.js";
 import { exportResultToMarkdown } from "./export/markdown.js";
 import { createN8nDeployer } from "./routines/n8nDeployer.js";
 import { registerRoutineRoutes } from "./routines/routes.js";
+import { modelCatalogKey, registerChatRoutes } from "./chat/routes.js";
 import { JobCancelledError, JobCoordinator, JobNotFoundError } from "./jobs/coordinator.js";
 import {
   callChatCompletion,
@@ -376,13 +378,25 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
   });
 
   app.post("/llm/models", async (request, reply) => {
-    const body = request.body as { baseUrl?: string; apiKeyRef?: string; apiKey?: string };
-    if (!body?.baseUrl) {
+    const body = request.body as {
+      baseUrl?: string;
+      apiKeyRef?: string;
+      apiKey?: string;
+      preset?: string;
+      profileId?: string;
+    };
+    const stored = body?.profileId
+      ? store.listProviders().find((p) => p.id === body.profileId)
+      : undefined;
+    const baseUrl = body?.baseUrl ?? stored?.baseUrl;
+    if (!baseUrl) {
       return reply.code(400).send({ ok: false, error: "baseUrl is required" });
     }
     try {
-      const key = body.apiKey ?? coordinator.getApiKey(body.apiKeyRef);
-      const models = await listProviderModels(body.baseUrl, key);
+      const key = body.apiKey || coordinator.getApiKey(body.apiKeyRef ?? stored?.apiKeyRef);
+      const preset = PresetIdSchema.safeParse(body.preset ?? stored?.preset).data;
+      const models = await listProviderModels(baseUrl, key, preset);
+      if (stored) store.setSetting(modelCatalogKey(stored.id), models);
       return { ok: true, models };
     } catch (err) {
       return reply.code(502).send({
@@ -545,6 +559,8 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
       roundTripMs: Date.now() - start
     });
   });
+
+  registerChatRoutes(app, { engineStore: store, getApiKey: (ref) => coordinator.getApiKey(ref) });
 
   const { collector } = registerRoutineRoutes(app, {
     engineStore: store,

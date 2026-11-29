@@ -1,9 +1,18 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type {
+  ChatSession,
+  ChatSessionDetail,
+  CreateChatSession,
   CreateJobRequest,
   JobEvent,
   JobRecord,
+  ModelAssignments,
+  PresetId,
+  ProviderModel,
   ProviderProfile,
+  Skill,
+  SkillInput,
+  UpdateChatSession,
   Result,
   RuntimeStatus,
   SpikeHelloResponse
@@ -43,6 +52,7 @@ export interface NotulAgenticApi {
   runHelloSpike: (message: string) => Promise<SpikeHelloResponse>;
   openN8nEditor: () => Promise<boolean>;
   openFileDialog: () => Promise<string | null>;
+  getPathForFile: (file: File) => string;
   detectFile: (filePath: string) => Promise<DetectedFileInfo>;
   createJob: (payload: CreateJobRequest) => Promise<JobRecord>;
   listJobs: (filter?: {
@@ -78,10 +88,12 @@ export interface NotulAgenticApi {
     lmstudio: { available: boolean; models: string[] };
   }>;
   listProviderModels: (payload: {
-    baseUrl: string;
+    baseUrl?: string;
     apiKeyRef?: string;
     apiKey?: string;
-  }) => Promise<string[]>;
+    preset?: PresetId;
+    profileId?: string;
+  }) => Promise<ProviderModel[]>;
   testLlmConnection: (payload: {
     profile: ProviderProfile;
     apiKey?: string;
@@ -92,6 +104,18 @@ export interface NotulAgenticApi {
     apiKey?: string;
   }) => Promise<ProviderProfile>;
   deleteProvider: (id: string, apiKeyRef?: string) => Promise<boolean>;
+  listChatSessions: () => Promise<ChatSession[]>;
+  createChatSession: (payload: CreateChatSession) => Promise<ChatSessionDetail>;
+  getChatSession: (id: string) => Promise<ChatSessionDetail>;
+  updateChatSession: (id: string, patch: UpdateChatSession) => Promise<ChatSessionDetail>;
+  deleteChatSession: (id: string) => Promise<boolean>;
+  sendChatMessage: (id: string, content: string) => Promise<ChatSessionDetail>;
+  compactChatSession: (id: string) => Promise<ChatSessionDetail>;
+  listSkills: () => Promise<Skill[]>;
+  saveSkill: (id: string | null, input: SkillInput) => Promise<Skill>;
+  deleteSkill: (id: string) => Promise<boolean>;
+  getModelAssignments: () => Promise<ModelAssignments>;
+  setModelAssignments: (assignments: ModelAssignments) => Promise<ModelAssignments>;
   getSetting: <T = unknown>(key: string) => Promise<T | null>;
   setSetting: (key: string, value: unknown) => Promise<boolean>;
   getUpdateState: () => Promise<UpdateState>;
@@ -145,6 +169,7 @@ const api: NotulAgenticApi = {
   runHelloSpike: (message) => ipcRenderer.invoke("spike:hello", message),
   openN8nEditor: () => ipcRenderer.invoke("n8n:open-editor"),
   openFileDialog: () => ipcRenderer.invoke("dialog:open-file"),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
   detectFile: (filePath) => ipcRenderer.invoke("file:detect", filePath),
   createJob: (payload) => ipcRenderer.invoke("jobs:create", payload),
   listJobs: (filter) => ipcRenderer.invoke("jobs:list", filter),
@@ -172,6 +197,18 @@ const api: NotulAgenticApi = {
   listProviders: () => ipcRenderer.invoke("providers:list"),
   saveProvider: (payload) => ipcRenderer.invoke("providers:save", payload),
   deleteProvider: (id, apiKeyRef) => ipcRenderer.invoke("providers:delete", id, apiKeyRef),
+  listChatSessions: () => ipcRenderer.invoke("chat:list"),
+  createChatSession: (payload) => ipcRenderer.invoke("chat:create", payload),
+  getChatSession: (id) => ipcRenderer.invoke("chat:get", id),
+  updateChatSession: (id, patch) => ipcRenderer.invoke("chat:update", id, patch),
+  deleteChatSession: (id) => ipcRenderer.invoke("chat:delete", id),
+  sendChatMessage: (id, content) => ipcRenderer.invoke("chat:send", id, content),
+  compactChatSession: (id) => ipcRenderer.invoke("chat:compact", id),
+  listSkills: () => ipcRenderer.invoke("skills:list"),
+  saveSkill: (id, input) => ipcRenderer.invoke("skills:save", id, input),
+  deleteSkill: (id) => ipcRenderer.invoke("skills:delete", id),
+  getModelAssignments: () => ipcRenderer.invoke("models:assignments-get"),
+  setModelAssignments: (assignments) => ipcRenderer.invoke("models:assignments-set", assignments),
   getSetting: (key) => ipcRenderer.invoke("settings:get", key),
   setSetting: (key, value) => ipcRenderer.invoke("settings:set", key, value),
   getUpdateState: () => ipcRenderer.invoke("updater:state"),

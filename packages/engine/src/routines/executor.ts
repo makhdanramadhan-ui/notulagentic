@@ -13,6 +13,7 @@ import path from "node:path";
 import type {
   BlockInstance,
   JobRecord,
+  ReasoningEffort,
   Result,
   RoutineRecord,
   RoutineRunEvent,
@@ -23,6 +24,8 @@ import type {
 import { buildDeterministicResult } from "../analyze/index.js";
 import { exportResultToDocx } from "../export/docx.js";
 import { exportResultToMarkdown } from "../export/markdown.js";
+import { withModelChoice } from "../llm/client.js";
+import { enrichResultWithLlm } from "../llm/pipeline.js";
 import { parseFile } from "../parsers/index.js";
 import type { EngineStore } from "../store/database.js";
 import type { RoutineStore } from "../store/routineStore.js";
@@ -502,16 +505,35 @@ export class RoutineExecutor {
       step.block === "process.translate"
     ) {
       if (state.results.length === 0) {
+        const llm = this.resolveLlmMode(p.mode);
         for (const item of state.items) {
           if (!item.filePath || !existsSync(item.filePath)) continue;
           const t0 = Date.now();
           const { parsed } = await parseFile(item.filePath);
-          const analyzed = buildDeterministicResult({
+          const draft = buildDeterministicResult({
             jobId: `rtjob-${randomUUID().slice(0, 10)}`,
             parsed,
-            mode: { kind: "deterministic" },
+            mode: llm
+              ? {
+                  kind: "llm",
+                  provider: llm.profile.label,
+                  model: llm.profile.defaultModel,
+                  profileId: llm.profile.id,
+                  effort: llm.profile.defaultEffort
+                }
+              : { kind: "deterministic" },
             durationMs: Date.now() - t0
           });
+          const analyzed = llm
+            ? await enrichResultWithLlm({
+                parsed,
+                draftResult: draft,
+                profile: llm.profile,
+                apiKey: llm.apiKey,
+                temperature: this.engineStore.getSetting<number>("llmTemperature") ?? 0.2,
+                maxTokens: this.engineStore.getSetting<number>("llmMaxTokens") ?? 2048
+              })
+            : draft;
           state.results.push({
             itemKey: item.key,
             fileName: item.fileName ?? path.basename(item.filePath),
@@ -595,6 +617,29 @@ export class RoutineExecutor {
       status: "step_done",
       message: `Selesai ${step.block}`
     });
+  }
+
+  private resolveLlmMode(mode: unknown) {
+    let choice: { profileId: string; model?: string; effort?: ReasoningEffort } | null = null;
+    if (typeof mode === "string" && mode !== "deterministic") {
+      choice = { profileId: mode };
+    } else if (mode && typeof mode === "object") {
+      const m = mode as {
+        kind?: string;
+        profileId?: string;
+        model?: string;
+        effort?: ReasoningEffort;
+      };
+      if (m.kind === "llm" && m.profileId)
+        choice = { profileId: m.profileId, model: m.model, effort: m.effort };
+    }
+    if (!choice) return null;
+    const stored = this.engineStore.listProviders().find((pr) => pr.id === choice.profileId);
+    if (!stored) throw new Error(`Profil LLM '${choice.profileId}' tidak ditemukan.`);
+    return {
+      profile: withModelChoice(stored, choice.model, choice.effort),
+      apiKey: this.resolveSecret(stored.apiKeyRef)
+    };
   }
 
   private async executeOutput(

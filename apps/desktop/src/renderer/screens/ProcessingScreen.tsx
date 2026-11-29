@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
 import type { JobEvent, JobStage } from "@notulagentic/shared";
-import { TRANSLATIONS } from "../i18n/translations";
+import { useText } from "../i18n/useText";
+import { errorText } from "../lib/errorText";
 import { useUiStore } from "../store/uiStore";
 import { GlassPanel, NeuButton } from "../components/ui/Primitives";
 
-const STAGES: Array<{ id: JobStage; label: string }> = [
-  { id: "queued", label: "Antrean" },
-  { id: "parsing", label: "Membaca file" },
-  { id: "analyzing", label: "Menganalisis" },
-  { id: "finalizing", label: "Menyusun hasil" }
+const STAGES: Array<{ id: JobStage; label: [string, string]; llmOnly?: boolean }> = [
+  { id: "queued", label: ["Antrean", "Queued"] },
+  { id: "parsing", label: ["Membaca file", "Reading file"] },
+  { id: "analyzing", label: ["Menganalisis", "Analyzing"] },
+  { id: "llm_map", label: ["Meringkas dengan LLM", "Summarizing with the LLM"], llmOnly: true },
+  { id: "finalizing", label: ["Menyusun hasil", "Building the result"] }
 ];
 
 export function ProcessingScreen() {
-  const { lang, activeJobId, activeJob, setActiveJob, setScreen, pushToast } = useUiStore();
-  const t = TRANSLATIONS[lang];
+  const { activeJobId, activeJob, setActiveJob, setScreen, pushToast } = useUiStore();
+  const tr = useText();
   const [stage, setStage] = useState<JobStage>(activeJob?.stage ?? "queued");
   const [logs, setLogs] = useState<string[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -36,7 +38,7 @@ export function ProcessingScreen() {
       if (data.job.status === "completed") {
         setScreen("result");
       } else if (data.job.status === "failed") {
-        setErrorMsg(data.job.error ?? "Proses gagal.");
+        setErrorMsg(data.job.error ?? tr("Proses gagal.", "Processing failed."));
       } else if (data.job.status === "cancelled") {
         setScreen("home");
       }
@@ -77,32 +79,33 @@ export function ProcessingScreen() {
     if (!activeJobId) return;
     try {
       await window.notulagentic.cancelJob(activeJobId);
-      pushToast("info", "Pemrosesan dibatalkan.");
+      pushToast("info", tr("Pemrosesan dibatalkan.", "Processing cancelled."));
       setScreen("home");
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
-  const currentIdx = STAGES.findIndex((s) => s.id === stage);
+  const stages = STAGES.filter((s) => !s.llmOnly || activeJob?.mode.kind === "llm");
+  const currentIdx = stages.findIndex((s) => s.id === (stage === "llm_reduce" ? "llm_map" : stage));
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[22px] font-bold m-0">{t.processingTitle}</h1>
+          <h1 className="text-[22px] font-bold m-0">{tr("Sedang memproses", "Processing")}</h1>
           <p className="text-[14px] m-0 mt-1" style={{ color: "var(--text-2)" }}>
-            {activeJob?.fileName ?? ""} · {t.elapsed}:{" "}
+            {activeJob?.fileName ?? ""} · {tr("Waktu berjalan", "Elapsed")}:{" "}
             <span className="font-mono-num">{elapsedSec}s</span>
           </p>
         </div>
-        <NeuButton onClick={() => void handleCancel()}>{t.cancel}</NeuButton>
+        <NeuButton onClick={() => void handleCancel()}>{tr("Batal", "Cancel")}</NeuButton>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <GlassPanel className="p-5">
           <ol className="list-none p-0 m-0 flex flex-col gap-4">
-            {STAGES.map((st, idx) => {
+            {stages.map((st, idx) => {
               const done = stage === "completed" || (currentIdx > idx && stage !== "failed");
               const running = currentIdx === idx && stage !== "failed";
               return (
@@ -116,7 +119,9 @@ export function ProcessingScreen() {
                   ) : (
                     <Circle className="w-5 h-5" style={{ color: "var(--text-3)" }} />
                   )}
-                  <span className={running ? "font-semibold" : ""}>{st.label}</span>
+                  <span className={running ? "font-semibold" : ""}>
+                    {tr(st.label[0], st.label[1])}
+                  </span>
                 </li>
               );
             })}
@@ -124,10 +129,10 @@ export function ProcessingScreen() {
         </GlassPanel>
 
         <GlassPanel className="p-5 flex flex-col gap-2">
-          <h2 className="text-[15px] font-semibold m-0">Aktivitas</h2>
+          <h2 className="text-[15px] font-semibold m-0">{tr("Aktivitas", "Activity")}</h2>
           {logs.length === 0 ? (
             <p className="text-[13px] m-0" style={{ color: "var(--text-3)" }}>
-              Menghubungkan ke workflow lokal…
+              {tr("Menghubungkan ke workflow lokal…", "Connecting to the local workflow…")}
             </p>
           ) : (
             <ul className="list-none p-0 m-0 flex flex-col gap-1.5 text-[13px]">
@@ -159,9 +164,11 @@ export function ProcessingScreen() {
                     setActiveJob(retryJob.id, retryJob, null);
                   }}
                 >
-                  Coba lagi
+                  {tr("Coba lagi", "Retry")}
                 </NeuButton>
-                <NeuButton onClick={() => setScreen("settings")}>Ganti model</NeuButton>
+                <NeuButton onClick={() => setScreen("providers")}>
+                  {tr("Ganti model", "Change model")}
+                </NeuButton>
                 <NeuButton
                   onClick={async () => {
                     if (!activeJob) return;
@@ -175,7 +182,7 @@ export function ProcessingScreen() {
                     setActiveJob(detJob.id, detJob, null);
                   }}
                 >
-                  Lanjutkan tanpa LLM
+                  {tr("Lanjutkan tanpa LLM", "Continue without LLM")}
                 </NeuButton>
               </div>
             </div>

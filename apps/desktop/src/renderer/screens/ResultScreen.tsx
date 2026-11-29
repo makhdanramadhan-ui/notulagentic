@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Copy, Download, FileText, RefreshCw } from "lucide-react";
 import type { Point } from "@notulagentic/shared";
-import { TRANSLATIONS } from "../i18n/translations";
+import { useText } from "../i18n/useText";
+import { errorText } from "../lib/errorText";
 import { useUiStore } from "../store/uiStore";
 import {
   GlassPanel,
@@ -15,7 +16,6 @@ import { ChartCard, StatCard, TaskTable } from "../components/ui/DataViews";
 
 export function ResultScreen() {
   const {
-    lang,
     activeJob,
     activeResult,
     setActiveJob,
@@ -24,7 +24,7 @@ export function ResultScreen() {
     setScreen,
     pushToast
   } = useUiStore();
-  const t = TRANSLATIONS[lang];
+  const tr = useText();
   const [docTab, setDocTab] = useState<"summary" | "outline" | "tasks" | "entities">("summary");
   const [dataTab, setDataTab] = useState<"overview" | "trends" | "columns" | "anomalies">("overview");
   const [chatTab, setChatTab] = useState<"stats" | "tasks" | "unanswered">("stats");
@@ -32,7 +32,7 @@ export function ResultScreen() {
   if (!activeJob || !activeResult) {
     return (
       <GlassPanel className="p-8 text-center">
-        <p className="m-0">Hasil tidak ditemukan.</p>
+        <p className="m-0">{tr("Hasil tidak ditemukan.", "Result not found.")}</p>
       </GlassPanel>
     );
   }
@@ -42,9 +42,9 @@ export function ResultScreen() {
     try {
       const { text } = await window.notulagentic.exportMarkdown(activeJob.id, false);
       await window.notulagentic.copyToClipboard(text);
-      pushToast("success", t.copied);
+      pushToast("success", tr("Disalin ke clipboard", "Copied to clipboard"));
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -52,9 +52,9 @@ export function ResultScreen() {
     if (!activeJob) return;
     try {
       const { savedPath } = await window.notulagentic.exportMarkdown(activeJob.id, true);
-      if (savedPath) pushToast("success", `${t.exportedTo} ${savedPath}`);
+      if (savedPath) pushToast("success", `${tr("Tersimpan ke", "Saved to")} ${savedPath}`);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -62,9 +62,9 @@ export function ResultScreen() {
     if (!activeJob) return;
     try {
       const { savedPath } = await window.notulagentic.exportDocx(activeJob.id);
-      if (savedPath) pushToast("success", `${t.exportedTo} ${savedPath}`);
+      if (savedPath) pushToast("success", `${tr("Tersimpan ke", "Saved to")} ${savedPath}`);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -75,7 +75,7 @@ export function ResultScreen() {
       const refreshed = await window.notulagentic.getJob(activeJob.id);
       setActiveJob(activeJob.id, refreshed.job, refreshed.result);
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -86,7 +86,7 @@ export function ResultScreen() {
       setSelectedFile({ filePath: activeJob.filePath, fileName: activeJob.fileName, detected });
       setScreen("ready");
     } catch (err) {
-      pushToast("error", err instanceof Error ? err.message : String(err));
+      pushToast("error", errorText(err));
     }
   }
 
@@ -94,7 +94,7 @@ export function ResultScreen() {
     if (points.length === 0) {
       return (
         <p className="text-[14px]" style={{ color: "var(--text-3)" }}>
-          Tidak ada butir pada bagian ini.
+          {tr("Tidak ada butir pada bagian ini.", "Nothing in this section.")}
         </p>
       );
     }
@@ -137,7 +137,7 @@ export function ResultScreen() {
 
         <div className="flex flex-wrap items-center gap-2">
           <NeuButton onClick={() => void handleCopy()}>
-            <Copy className="w-4 h-4" /> {t.copyText}
+            <Copy className="w-4 h-4" /> {tr("Salin teks", "Copy text")}
           </NeuButton>
           <NeuButton onClick={() => void handleExportMd()}>
             <FileText className="w-4 h-4" /> MD
@@ -146,7 +146,7 @@ export function ResultScreen() {
             <Download className="w-4 h-4" /> DOCX
           </NeuButton>
           <NeuButton onClick={() => void handleReprocess()}>
-            <RefreshCw className="w-4 h-4" /> {t.reprocess}
+            <RefreshCw className="w-4 h-4" /> {tr("Proses ulang", "Re-process")}
           </NeuButton>
         </div>
       </GlassPanel>
@@ -154,14 +154,14 @@ export function ResultScreen() {
       {activeResult.inputType === "document" ? (
         <>
           <NeuSegmented
-            ariaLabel="Tab hasil dokumen"
+            ariaLabel={tr("Tab hasil dokumen", "Document result tabs")}
             value={docTab}
             onChange={setDocTab}
             options={[
-              { value: "summary", label: t.tabSummary },
-              { value: "outline", label: t.tabOutline },
-              { value: "tasks", label: t.tabTasksDecisions },
-              { value: "entities", label: t.tabEntities }
+              { value: "summary", label: tr("Ringkasan", "Summary") },
+              { value: "outline", label: tr("Kerangka", "Outline") },
+              { value: "tasks", label: tr("Tugas & Keputusan", "Tasks & Decisions") },
+              { value: "entities", label: tr("Entitas", "Entities") }
             ]}
           />
 
@@ -172,7 +172,7 @@ export function ResultScreen() {
                 {activeResult.keywords && activeResult.keywords.length > 0 ? (
                   <div className="pt-3 border-t" style={{ borderColor: "var(--border)" }}>
                     <div className="text-[12px] font-semibold mb-2" style={{ color: "var(--text-3)" }}>
-                      Kata kunci
+                      {tr("Kata kunci", "Keywords")}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {activeResult.keywords.map((kw) => (
@@ -204,7 +204,9 @@ export function ResultScreen() {
             {docTab === "tasks" ? (
               <div className="flex flex-col gap-6">
                 <div>
-                  <h2 className="text-[16px] font-semibold mt-0 mb-3">Kandidat Tugas</h2>
+                  <h2 className="text-[16px] font-semibold mt-0 mb-3">
+                    {tr("Kandidat tugas", "Task candidates")}
+                  </h2>
                   <TaskTable
                     tasks={activeResult.tasks ?? []}
                     onToggle={(id, done) => void handleToggleTask(id, done)}
@@ -212,7 +214,9 @@ export function ResultScreen() {
                   />
                 </div>
                 <div>
-                  <h2 className="text-[16px] font-semibold mt-0 mb-3">Keputusan</h2>
+                  <h2 className="text-[16px] font-semibold mt-0 mb-3">
+                    {tr("Keputusan", "Decisions")}
+                  </h2>
                   {renderPoints(activeResult.decisions ?? [])}
                 </div>
               </div>
@@ -240,14 +244,14 @@ export function ResultScreen() {
       {activeResult.inputType === "data" && activeResult.data ? (
         <>
           <NeuSegmented
-            ariaLabel="Tab hasil data"
+            ariaLabel={tr("Tab hasil data", "Data result tabs")}
             value={dataTab}
             onChange={setDataTab}
             options={[
-              { value: "overview", label: t.tabOverview },
-              { value: "trends", label: t.tabTrends },
-              { value: "columns", label: t.tabColumns },
-              { value: "anomalies", label: t.tabAnomalies }
+              { value: "overview", label: tr("Ikhtisar", "Overview") },
+              { value: "trends", label: tr("Tren", "Trends") },
+              { value: "columns", label: tr("Kolom", "Columns") },
+              { value: "anomalies", label: tr("Data aneh", "Anomalies") }
             ]}
           />
 
@@ -257,9 +261,9 @@ export function ResultScreen() {
 
               {dataTab === "overview" ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <StatCard label="Baris" value={sheet.rowCount} />
-                  <StatCard label="Kolom" value={sheet.columnCount} />
-                  <StatCard label="Duplikat" value={sheet.duplicateRows} />
+                  <StatCard label={tr("Baris", "Rows")} value={sheet.rowCount} />
+                  <StatCard label={tr("Kolom", "Columns")} value={sheet.columnCount} />
+                  <StatCard label={tr("Duplikat", "Duplicates")} value={sheet.duplicateRows} />
                   {sheet.metrics.slice(0, 5).map((m) => (
                     <StatCard key={m.metricId} label={m.label} value={m.value} />
                   ))}
@@ -269,10 +273,15 @@ export function ResultScreen() {
               {dataTab === "trends" ? (
                 <div className="flex flex-col gap-4">
                   {sheet.trends.length === 0 ? (
-                    <GlassPanel className="p-5">Tidak ada pasangan kolom tanggal + angka untuk tren.</GlassPanel>
+                    <GlassPanel className="p-5">
+                      {tr(
+                        "Tidak ada pasangan kolom tanggal + angka untuk tren.",
+                        "No date + number column pair to chart a trend."
+                      )}
+                    </GlassPanel>
                   ) : (
-                    sheet.trends.map((tr) => (
-                      <ChartCard key={`${tr.dateColumn}-${tr.valueColumn}`} trend={tr} />
+                    sheet.trends.map((trend) => (
+                      <ChartCard key={`${trend.dateColumn}-${trend.valueColumn}`} trend={trend} />
                     ))
                   )}
                 </div>
@@ -283,12 +292,12 @@ export function ResultScreen() {
                   <table className="w-full border-collapse text-left text-[13px]">
                     <thead>
                       <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--text-3)" }}>
-                        <th className="py-2 pr-3">Kolom</th>
-                        <th className="py-2 pr-3">Tipe</th>
-                        <th className="py-2 pr-3">Isi</th>
-                        <th className="py-2 pr-3">Kosong</th>
-                        <th className="py-2 pr-3">Unik</th>
-                        <th className="py-2">Statistik</th>
+                        <th className="py-2 pr-3">{tr("Kolom", "Column")}</th>
+                        <th className="py-2 pr-3">{tr("Tipe", "Type")}</th>
+                        <th className="py-2 pr-3">{tr("Isi", "Filled")}</th>
+                        <th className="py-2 pr-3">{tr("Kosong", "Empty")}</th>
+                        <th className="py-2 pr-3">{tr("Unik", "Unique")}</th>
+                        <th className="py-2">{tr("Statistik", "Statistics")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -315,16 +324,21 @@ export function ResultScreen() {
 
               {dataTab === "anomalies" ? (
                 <GlassPanel className="p-5 flex flex-col gap-3">
-                  <div>Baris duplikat: <strong className="font-mono-num">{sheet.duplicateRows}</strong></div>
+                  <div>
+                    {tr("Baris duplikat", "Duplicate rows")}:{" "}
+                    <strong className="font-mono-num">{sheet.duplicateRows}</strong>
+                  </div>
                   {sheet.columns
                     .filter((c) => (c.numeric?.outliers.length ?? 0) > 0)
                     .map((c) => (
                       <div key={c.name}>
-                        <div className="font-semibold mb-1">{c.name} (Pencilan IQR 1.5×)</div>
+                        <div className="font-semibold mb-1">
+                          {c.name} ({tr("Pencilan IQR 1.5×", "IQR 1.5× outliers")})
+                        </div>
                         <ul className="m-0 pl-5 text-[13px] font-mono-num">
                           {c.numeric!.outliers.map((o, idx) => (
                             <li key={idx}>
-                              Baris #{o.rowIndex}: {o.value} ({o.bound})
+                              {tr("Baris", "Row")} #{o.rowIndex}: {o.value} ({o.bound})
                             </li>
                           ))}
                         </ul>
@@ -340,13 +354,15 @@ export function ResultScreen() {
       {activeResult.inputType === "meeting" ? (
         <GlassPanel className="p-5 flex flex-col gap-6">
           <div>
-            <h2 className="text-[16px] font-semibold mt-0 mb-3">Notulen & Ringkasan</h2>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">
+              {tr("Notulen & ringkasan", "Minutes & summary")}
+            </h2>
             {renderPoints(
               activeResult.summary?.length ? activeResult.summary : activeResult.extractive ?? []
             )}
           </div>
           <div>
-            <h2 className="text-[16px] font-semibold mt-0 mb-3">Daftar Tugas</h2>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">{tr("Daftar tugas", "Tasks")}</h2>
             <TaskTable
               tasks={activeResult.tasks ?? []}
               onToggle={(id, done) => void handleToggleTask(id, done)}
@@ -354,11 +370,11 @@ export function ResultScreen() {
             />
           </div>
           <div>
-            <h2 className="text-[16px] font-semibold mt-0 mb-3">Keputusan</h2>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">{tr("Keputusan", "Decisions")}</h2>
             {renderPoints(activeResult.decisions ?? [])}
           </div>
           <div>
-            <h2 className="text-[16px] font-semibold mt-0 mb-3">Transkrip</h2>
+            <h2 className="text-[16px] font-semibold mt-0 mb-3">{tr("Transkrip", "Transcript")}</h2>
             <ul className="list-none p-0 m-0 flex flex-col gap-2 text-[14px]">
               {(activeResult.transcript ?? []).map((seg, idx) => (
                 <li key={idx} className="flex items-start gap-3 py-1.5 border-b" style={{ borderColor: "var(--border)" }}>
@@ -377,37 +393,45 @@ export function ResultScreen() {
       {activeResult.inputType === "chat" && activeResult.chatStats ? (
         <>
           <NeuSegmented
-            ariaLabel="Tab hasil chat"
+            ariaLabel={tr("Tab hasil chat", "Chat result tabs")}
             value={chatTab}
             onChange={setChatTab}
             options={[
-              { value: "stats", label: t.tabStats },
-              { value: "tasks", label: t.tabTasksDecisions },
-              { value: "unanswered", label: t.tabUnanswered }
+              { value: "stats", label: tr("Statistik", "Statistics") },
+              { value: "tasks", label: tr("Tugas & Keputusan", "Tasks & Decisions") },
+              { value: "unanswered", label: tr("Belum terjawab", "Unanswered") }
             ]}
           />
 
           {chatTab === "stats" ? (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <StatCard label="Total pesan" value={activeResult.chatStats.totalMessages} />
                 <StatCard
-                  label="Jam tersibuk"
+                  label={tr("Total pesan", "Total messages")}
+                  value={activeResult.chatStats.totalMessages}
+                />
+                <StatCard
+                  label={tr("Jam tersibuk", "Busiest hour")}
                   value={
                     activeResult.chatStats.busiestHour !== null
                       ? `${String(activeResult.chatStats.busiestHour).padStart(2, "0")}:00`
                       : "—"
                   }
                 />
-                <StatCard label="Hari tersibuk" value={activeResult.chatStats.busiestDay ?? "—"} />
                 <StatCard
-                  label="Belum terjawab"
+                  label={tr("Hari tersibuk", "Busiest day")}
+                  value={activeResult.chatStats.busiestDay ?? "—"}
+                />
+                <StatCard
+                  label={tr("Belum terjawab", "Unanswered")}
                   value={activeResult.chatStats.unansweredQuestions.length}
                 />
               </div>
 
               <GlassPanel className="p-5">
-                <h2 className="text-[15px] font-semibold mt-0 mb-3">Pesan per peserta</h2>
+                <h2 className="text-[15px] font-semibold mt-0 mb-3">
+                  {tr("Pesan per peserta", "Messages per participant")}
+                </h2>
                 <ul className="list-none p-0 m-0 flex flex-col gap-2">
                   {activeResult.chatStats.messagesByAuthor.map((a) => (
                     <li key={a.author} className="flex justify-between py-1.5 border-b" style={{ borderColor: "var(--border)" }}>
@@ -423,7 +447,9 @@ export function ResultScreen() {
           {chatTab === "tasks" ? (
             <GlassPanel className="p-5 flex flex-col gap-6">
               <div>
-                <h2 className="text-[16px] font-semibold mt-0 mb-3">Kandidat Tugas</h2>
+                <h2 className="text-[16px] font-semibold mt-0 mb-3">
+                  {tr("Kandidat tugas", "Task candidates")}
+                </h2>
                 <TaskTable
                   tasks={activeResult.tasks ?? []}
                   onToggle={(id, done) => void handleToggleTask(id, done)}
@@ -431,7 +457,9 @@ export function ResultScreen() {
                 />
               </div>
               <div>
-                <h2 className="text-[16px] font-semibold mt-0 mb-3">Keputusan</h2>
+                <h2 className="text-[16px] font-semibold mt-0 mb-3">
+                  {tr("Keputusan", "Decisions")}
+                </h2>
                 {renderPoints(activeResult.decisions ?? [])}
               </div>
             </GlassPanel>
@@ -441,7 +469,7 @@ export function ResultScreen() {
             <GlassPanel className="p-5">
               {activeResult.chatStats.unansweredQuestions.length === 0 ? (
                 <p className="m-0 text-[14px]" style={{ color: "var(--text-3)" }}>
-                  Tidak ada pertanyaan belum terjawab.
+                  {tr("Tidak ada pertanyaan belum terjawab.", "No unanswered questions.")}
                 </p>
               ) : (
                 <ul className="list-none p-0 m-0 flex flex-col gap-3">

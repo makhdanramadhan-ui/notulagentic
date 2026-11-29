@@ -11,6 +11,7 @@ import type {
   Result
 } from "@notulagentic/shared";
 import { buildDeterministicResult } from "../analyze/index.js";
+import { withModelChoice } from "../llm/client.js";
 import { enrichResultWithLlm } from "../llm/pipeline.js";
 import { detectFile, parseFile, type ParsedInput } from "../parsers/index.js";
 import type { EngineStore } from "../store/database.js";
@@ -219,15 +220,16 @@ export class JobCoordinator {
     }
 
     const providers = this.store.listProviders();
-    const profile =
+    const storedProfile =
       providers.find((p) => p.id === llmMode.profileId) ??
       providers.find((p) => p.label === llmMode.provider || p.preset === llmMode.provider);
 
-    if (!profile) {
+    if (!storedProfile) {
       const msg = `Profil provider "${llmMode.provider}" tidak ditemukan di Pengaturan.`;
       this.stepFail(jobId, msg);
       throw new Error(msg);
     }
+    const profile = withModelChoice(storedProfile, llmMode.model, llmMode.effort);
 
     this.store.updateJobStage(jobId, {
       status: "running",
@@ -243,7 +245,7 @@ export class JobCoordinator {
       const enriched = await enrichResultWithLlm({
         parsed: state.parsed,
         draftResult: state.draftResult,
-        profile: { ...profile, defaultModel: job.mode.model || profile.defaultModel },
+        profile,
         apiKey,
         temperature: tempSetting,
         maxTokens: maxTokensSetting

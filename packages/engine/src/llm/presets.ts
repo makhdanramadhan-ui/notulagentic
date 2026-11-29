@@ -3,7 +3,7 @@ import type { PresetId } from "@notulagentic/shared";
 export interface ProviderPreset {
   id: PresetId;
   label: string;
-  category: "local" | "free_tier" | "paid" | "custom";
+  category: "local" | "router" | "free_tier" | "paid" | "custom";
   baseUrl: string;
   defaultModel: string;
   defaultContextWindow: number;
@@ -38,6 +38,18 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     supportsJsonMode: true,
     supportsTranscription: false,
     docsUrl: "https://lmstudio.ai/"
+  },
+  {
+    id: "9router",
+    label: "9Router",
+    category: "router",
+    baseUrl: "http://localhost:20128/v1",
+    defaultModel: "auto",
+    defaultContextWindow: 128000,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://docs.9router.com/",
+    note: "Jalankan 9Router (npx 9router), sambungkan akun provider di dashboard-nya, lalu salin API key dari dashboard."
   },
   {
     id: "groq",
@@ -118,6 +130,154 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     supportsJsonMode: true,
     supportsTranscription: false,
     docsUrl: "https://console.mistral.ai/api-keys"
+  },
+  {
+    id: "xai",
+    label: "xAI Grok",
+    category: "paid",
+    baseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-3-mini",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://console.x.ai/"
+  },
+  {
+    id: "together",
+    label: "Together AI",
+    category: "paid",
+    baseUrl: "https://api.together.xyz/v1",
+    defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://api.together.ai/settings/api-keys"
+  },
+  {
+    id: "fireworks",
+    label: "Fireworks AI",
+    category: "paid",
+    baseUrl: "https://api.fireworks.ai/inference/v1",
+    defaultModel: "accounts/fireworks/models/llama-v3p3-70b-instruct",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://fireworks.ai/account/api-keys"
+  },
+  {
+    id: "cerebras",
+    label: "Cerebras",
+    category: "free_tier",
+    baseUrl: "https://api.cerebras.ai/v1",
+    defaultModel: "llama-3.3-70b",
+    defaultContextWindow: 65536,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://cloud.cerebras.ai/",
+    note: FREE_TIER_DISCLAIMER
+  },
+  {
+    id: "sambanova",
+    label: "SambaNova",
+    category: "free_tier",
+    baseUrl: "https://api.sambanova.ai/v1",
+    defaultModel: "Meta-Llama-3.3-70B-Instruct",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://cloud.sambanova.ai/apis",
+    note: FREE_TIER_DISCLAIMER
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    category: "free_tier",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    defaultModel: "meta/llama-3.3-70b-instruct",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://build.nvidia.com/",
+    note: FREE_TIER_DISCLAIMER
+  },
+  {
+    id: "huggingface",
+    label: "Hugging Face",
+    category: "free_tier",
+    baseUrl: "https://router.huggingface.co/v1",
+    defaultModel: "meta-llama/Llama-3.3-70B-Instruct",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://huggingface.co/settings/tokens",
+    note: FREE_TIER_DISCLAIMER
+  },
+  {
+    id: "github",
+    label: "GitHub Models",
+    category: "free_tier",
+    baseUrl: "https://models.github.ai/inference",
+    defaultModel: "openai/gpt-4.1-mini",
+    defaultContextWindow: 128000,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://github.com/settings/personal-access-tokens",
+    note: FREE_TIER_DISCLAIMER
+  },
+  {
+    id: "perplexity",
+    label: "Perplexity",
+    category: "paid",
+    baseUrl: "https://api.perplexity.ai",
+    defaultModel: "sonar",
+    defaultContextWindow: 127072,
+    supportsJsonMode: false,
+    supportsTranscription: false,
+    docsUrl: "https://www.perplexity.ai/settings/api"
+  },
+  {
+    id: "moonshot",
+    label: "Moonshot Kimi",
+    category: "paid",
+    baseUrl: "https://api.moonshot.ai/v1",
+    defaultModel: "moonshot-v1-32k",
+    defaultContextWindow: 32768,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://platform.moonshot.ai/console/api-keys"
+  },
+  {
+    id: "dashscope",
+    label: "Alibaba Qwen (DashScope)",
+    category: "paid",
+    baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    defaultModel: "qwen-plus",
+    defaultContextWindow: 131072,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://www.alibabacloud.com/help/en/model-studio/get-api-key"
+  },
+  {
+    id: "zhipu",
+    label: "Zhipu GLM",
+    category: "paid",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    defaultModel: "glm-4-flash",
+    defaultContextWindow: 128000,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://open.bigmodel.cn/usercenter/apikeys"
+  },
+  {
+    id: "cohere",
+    label: "Cohere",
+    category: "paid",
+    baseUrl: "https://api.cohere.ai/compatibility/v1",
+    defaultModel: "command-a-03-2025",
+    defaultContextWindow: 256000,
+    supportsJsonMode: true,
+    supportsTranscription: false,
+    docsUrl: "https://dashboard.cohere.com/api-keys"
   },
   {
     id: "custom",

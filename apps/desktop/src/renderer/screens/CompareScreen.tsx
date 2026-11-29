@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { JobRecord, Result } from "@notulagentic/shared";
 import { GlassPanel, ModeBadge } from "../components/ui/Primitives";
+import { useText } from "../i18n/useText";
 
 export function CompareScreen() {
+  const tr = useText();
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [leftId, setLeftId] = useState("");
   const [rightId, setRightId] = useState("");
@@ -57,10 +59,11 @@ export function CompareScreen() {
           onChange={(e) => onChange(e.target.value)}
           className="neu-inset px-3 py-2 text-[14px] min-h-[40px]"
         >
-          <option value="">— Pilih hasil —</option>
+          <option value="">{tr("— Pilih hasil —", "— Choose a result —")}</option>
           {jobs.map((j) => (
             <option key={j.id} value={j.id}>
-              {j.fileName} ({j.mode.kind === "deterministic" ? "Tanpa LLM" : j.mode.model})
+              {j.fileName} (
+              {j.mode.kind === "deterministic" ? tr("Tanpa LLM", "Without LLM") : j.mode.model})
             </option>
           ))}
         </select>
@@ -95,7 +98,10 @@ export function CompareScreen() {
         </>
       ) : (
         <p className="text-[13px] m-0" style={{ color: "var(--text-3)" }}>
-          Pilih hasil yang sudah selesai untuk dibandingkan.
+          {tr(
+            "Pilih hasil yang sudah selesai untuk dibandingkan.",
+            "Choose a finished result to compare."
+          )}
         </p>
       )}
     </GlassPanel>
@@ -104,16 +110,32 @@ export function CompareScreen() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-[22px] font-bold m-0">Bandingkan Hasil</h1>
+        <h1 className="text-[22px] font-bold m-0">{tr("Bandingkan hasil", "Compare results")}</h1>
         <p className="text-[14px] m-0 mt-1" style={{ color: "var(--text-2)" }}>
-          Bandingkan dua hasil berdampingan (mis. Tanpa LLM vs LLM). Baris yang hanya muncul di satu
-          sisi ditandai kuning.
+          {tr(
+            "Bandingkan dua hasil berdampingan (mis. Tanpa LLM vs LLM). Baris yang hanya muncul di satu sisi ditandai kuning.",
+            "Compare two results side by side (e.g. Without LLM vs LLM). Lines that appear on only one side are highlighted yellow."
+          )}
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {renderColumn("Hasil Kiri", leftId, setLeftId, leftData, leftPoints, rightSet)}
-        {renderColumn("Hasil Kanan", rightId, setRightId, rightData, rightPoints, leftSet)}
+        {renderColumn(
+          tr("Hasil kiri", "Left result"),
+          leftId,
+          setLeftId,
+          leftData,
+          leftPoints,
+          rightSet
+        )}
+        {renderColumn(
+          tr("Hasil kanan", "Right result"),
+          rightId,
+          setRightId,
+          rightData,
+          rightPoints,
+          leftSet
+        )}
       </div>
     </div>
   );

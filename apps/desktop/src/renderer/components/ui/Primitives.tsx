@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode }
 import { AlertTriangle, Check, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PointStatus, ResultMode, SourceRef } from "@notulagentic/shared";
+import { useText } from "../../i18n/useText";
 
 const SPRING = { type: "spring" as const, stiffness: 420, damping: 32 };
 const EASE_SPRING = [0.22, 1, 0.36, 1] as const;
@@ -159,8 +160,10 @@ export function NeuSegmented<T extends string>({
 }
 
 export function ModeBadge({ mode, label }: { mode: ResultMode; label?: string }) {
+  const tr = useText();
   const isDet = mode.kind === "deterministic";
-  const text = label ?? (isDet ? "Tanpa LLM" : `LLM: ${mode.provider} · ${mode.model}`);
+  const text =
+    label ?? (isDet ? tr("Tanpa LLM", "Without LLM") : `LLM: ${mode.provider} · ${mode.model}`);
   return (
     <span
       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[13px] font-medium border"
@@ -206,6 +209,7 @@ export function SourceChip({
   active?: boolean;
   onSelect: (ref: SourceRef) => void;
 }) {
+  const tr = useText();
   return (
     <motion.button
       type="button"
@@ -219,7 +223,7 @@ export function SourceChip({
         color: active ? "var(--accent-text)" : "var(--text-2)",
         borderColor: active ? "var(--accent)" : "var(--border)"
       }}
-      title="Lihat sumber kutipan"
+      title={tr("Lihat sumber kutipan", "View source quote")}
     >
       {formatChipLabel(sourceRef)}
     </motion.button>
@@ -227,6 +231,7 @@ export function SourceChip({
 }
 
 export function StatusChip({ status }: { status: PointStatus }) {
+  const tr = useText();
   if (status === "ok") return null;
   return (
     <span
@@ -234,7 +239,9 @@ export function StatusChip({ status }: { status: PointStatus }) {
       style={{ background: "var(--warn-bg)", color: "var(--warn)" }}
     >
       <AlertTriangle className="w-3.5 h-3.5" />
-      {status === "number_mismatch" ? "Angka perlu dicek" : "Belum terverifikasi"}
+      {status === "number_mismatch"
+        ? tr("Angka perlu dicek", "Check this number")
+        : tr("Belum terverifikasi", "Unverified")}
     </span>
   );
 }
@@ -250,6 +257,7 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const tr = useText();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -288,7 +296,7 @@ export function Modal({
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.93 }}
                   onClick={onClose}
-                  aria-label="Tutup modal"
+                  aria-label={tr("Tutup", "Close")}
                   className="neu-btn-secondary w-10 h-10 flex items-center justify-center rounded-full cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -310,6 +318,7 @@ export function ToastStack({
   toasts: Array<{ id: string; kind: string; text: string }>;
   onDismiss: (id: string) => void;
 }) {
+  const tr = useText();
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm" role="status">
       <AnimatePresence>
@@ -332,7 +341,7 @@ export function ToastStack({
               <button
                 type="button"
                 onClick={() => onDismiss(t.id)}
-                aria-label="Tutup notifikasi"
+                aria-label={tr("Tutup notifikasi", "Dismiss notification")}
                 className="p-1 cursor-pointer bg-transparent border-0"
                 style={{ color: "var(--text-2)" }}
               >

@@ -6,7 +6,9 @@ import {
   FileText,
   History,
   Home,
+  Loader2,
   Moon,
+  Plug,
   RefreshCw,
   Sliders,
   Sun,
@@ -14,7 +16,7 @@ import {
   X
 } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { TRANSLATIONS } from "./i18n/translations";
+import { useText } from "./i18n/useText";
 import { useUiStore, type Screen } from "./store/uiStore";
 import type { UpdateState } from "./vite-env";
 import { AuroraBackground, NeuButton, ToastStack } from "./components/ui/Primitives";
@@ -27,17 +29,18 @@ import { ReadyScreen } from "./screens/ReadyScreen";
 import { ResultScreen } from "./screens/ResultScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SourcePanel } from "./screens/SourcePanel";
-import { SplashScreen } from "./screens/SplashScreen";
-import { WizardScreen } from "./screens/WizardScreen";
+import { ProvidersScreen } from "./screens/ProvidersScreen";
+import { StartupStatus } from "./screens/StartupStatus";
+import { WelcomeModal } from "./screens/WelcomeModal";
 
 const EASE_SPRING = [0.22, 1, 0.36, 1] as const;
 
 export function App() {
   const {
-    lang,
     theme,
     reducedTransparency,
     reducedMotion,
+    onboarded,
     screen,
     runtime,
     toasts,
@@ -46,10 +49,11 @@ export function App() {
     setRuntime,
     dismissToast
   } = useUiStore();
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(!onboarded);
+  const [providerCount, setProviderCount] = useState(0);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
-  const t = TRANSLATIONS[lang];
+  const tr = useText();
 
   useEffect(() => {
     void window.notulagentic.getStatus().then(setRuntime);
@@ -73,25 +77,25 @@ export function App() {
     root.setAttribute("data-reduced-motion", String(reducedMotion));
   }, [theme, reducedTransparency, reducedMotion]);
 
-  const isReady =
-    runtime.engine === "ready" && runtime.workflow === "ready" && runtime.n8n === "ready";
+  const engineReady = runtime.engine === "ready";
+  const allReady = engineReady && runtime.workflow === "ready" && runtime.n8n === "ready";
 
-  if (!isReady) {
-    return (
-      <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
-        <AuroraBackground />
-        <SplashScreen status={runtime} />
-      </MotionConfig>
-    );
-  }
+  useEffect(() => {
+    if (!engineReady) return;
+    void window.notulagentic
+      .listProviders()
+      .then((list) => setProviderCount(list.length))
+      .catch(() => setProviderCount(0));
+  }, [engineReady, screen]);
 
   const navItems: Array<{ id: Screen; label: string; icon: typeof Home }> = [
-    { id: "home", label: t.navHome, icon: Home },
-    { id: "history", label: t.navHistory, icon: History },
-    { id: "compare", label: lang === "id" ? "Bandingkan" : "Compare", icon: Columns2 },
+    { id: "home", label: tr("Beranda", "Home"), icon: Home },
+    { id: "history", label: tr("Riwayat", "History"), icon: History },
+    { id: "compare", label: tr("Bandingkan", "Compare"), icon: Columns2 },
     { id: "automation", label: "Automation", icon: CalendarClock },
-    { id: "workflow", label: t.navWorkflow, icon: Workflow },
-    { id: "settings", label: t.navSettings, icon: Sliders }
+    { id: "workflow", label: tr("Workflow", "Workflows"), icon: Workflow },
+    { id: "providers", label: tr("Konek Provider", "Connect Provider"), icon: Plug },
+    { id: "settings", label: tr("Tampilan", "Appearance"), icon: Sliders }
   ];
 
   return (
@@ -101,7 +105,7 @@ export function App() {
 
         <div className="relative z-10 flex-1 flex gap-4 p-4 max-w-[1600px] w-full mx-auto">
           <nav
-            aria-label="Navigasi utama"
+            aria-label={tr("Navigasi utama", "Main navigation")}
             className="w-[236px] shrink-0 hidden md:flex flex-col justify-between glass-panel p-4"
           >
             <div className="flex flex-col gap-1.5">
@@ -116,7 +120,9 @@ export function App() {
                 >
                   <FileText className="w-4 h-4" />
                 </div>
-                <span className="text-[18px] font-bold tracking-tight">{t.appName}</span>
+                <span className="text-[18px] font-bold tracking-tight">
+                  {tr("NotulAgentic", "NotulAgentic")}
+                </span>
               </div>
 
               {navItems.map((item) => {
@@ -157,31 +163,46 @@ export function App() {
                   className="w-2 h-2 rounded-full"
                   style={{ background: "var(--accent-2)" }}
                 />
-                {t.modeDeterministic}
+                {providerCount > 0
+                  ? tr(
+                      `LLM: ${providerCount} provider`,
+                      `LLM: ${providerCount} provider${providerCount > 1 ? "s" : ""}`
+                    )
+                  : tr("Tanpa LLM", "Without LLM")}
               </div>
-              <div style={{ color: "var(--text-3)" }}>Engine & n8n aktif</div>
+              <div className="flex items-center gap-1.5" style={{ color: "var(--text-3)" }}>
+                {allReady ? null : <Loader2 className="w-3 h-3 animate-spin" />}
+                {allReady
+                  ? tr("Engine & n8n aktif", "Engine & n8n running")
+                  : tr("Menyiapkan engine & n8n…", "Starting engine & n8n…")}
+              </div>
             </div>
           </nav>
 
           <div className="flex-1 min-w-0 flex flex-col gap-4">
             <header className="glass-panel px-5 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 font-semibold text-[15px]">
-                <span className="md:hidden">{t.appName} · </span>
-                <span>{navItems.find((n) => n.id === screen)?.label ?? t.appName}</span>
+                <span className="md:hidden">{tr("NotulAgentic", "NotulAgentic")} · </span>
+                <span>
+                  {navItems.find((n) => n.id === screen)?.label ??
+                    tr("NotulAgentic", "NotulAgentic")}
+                </span>
               </div>
 
               <div className="flex items-center gap-2">
                 <NeuButton
-                  aria-label={theme === "light" ? t.themeDark : t.themeLight}
+                  aria-label={theme === "light" ? tr("Gelap", "Dark") : tr("Terang", "Light")}
                   onClick={() => setTheme(theme === "light" ? "dark" : "light")}
                 >
                   {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                   <span className="hidden sm:inline">
-                    {theme === "light" ? t.themeDark : t.themeLight}
+                    {theme === "light" ? tr("Gelap", "Dark") : tr("Terang", "Light")}
                   </span>
                 </NeuButton>
               </div>
             </header>
+
+            {allReady ? null : <StartupStatus status={runtime} />}
 
             <AnimatePresence>
               {updateState &&
@@ -211,10 +232,19 @@ export function App() {
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-semibold">
                         {updateState.status === "available"
-                          ? `Update v${updateState.latestVersion} tersedia`
+                          ? tr(
+                              `Update v${updateState.latestVersion} tersedia`,
+                              `Update v${updateState.latestVersion} available`
+                            )
                           : updateState.status === "downloading"
-                            ? `Mengunduh NotulAgentic v${updateState.latestVersion}... ${updateState.progress ?? 0}%`
-                            : `Update v${updateState.latestVersion} siap dipasang`}
+                            ? tr(
+                                `Mengunduh NotulAgentic v${updateState.latestVersion}... ${updateState.progress ?? 0}%`,
+                                `Downloading NotulAgentic v${updateState.latestVersion}... ${updateState.progress ?? 0}%`
+                              )
+                            : tr(
+                                `Update v${updateState.latestVersion} siap dipasang`,
+                                `Update v${updateState.latestVersion} ready to install`
+                              )}
                       </div>
                       {updateState.status === "downloading" ? (
                         <div
@@ -232,8 +262,14 @@ export function App() {
                       ) : (
                         <div className="text-[12px]" style={{ color: "var(--text-3)" }}>
                           {updateState.status === "available"
-                            ? "Unduh dan pasang langsung dari aplikasi tanpa perlu buka browser."
-                            : "Aplikasi akan ditutup sebentar untuk memasang versi terbaru lalu terbuka kembali."}
+                            ? tr(
+                                "Unduh dan pasang langsung dari aplikasi tanpa perlu buka browser.",
+                                "Download and install from inside the app, no browser needed."
+                              )
+                            : tr(
+                                "Aplikasi akan ditutup sebentar untuk memasang versi terbaru lalu terbuka kembali.",
+                                "The app closes briefly to install the new version, then reopens."
+                              )}
                         </div>
                       )}
                     </div>
@@ -245,7 +281,7 @@ export function App() {
                         variant="primary"
                         onClick={() => void window.notulagentic.downloadUpdate()}
                       >
-                        <Download className="w-4 h-4" /> Unduh Update
+                        <Download className="w-4 h-4" /> {tr("Unduh update", "Download update")}
                       </NeuButton>
                     ) : null}
                     {updateState.status === "downloaded" ? (
@@ -253,12 +289,13 @@ export function App() {
                         variant="primary"
                         onClick={() => void window.notulagentic.installUpdate()}
                       >
-                        <RefreshCw className="w-4 h-4" /> Restart & Pasang
+                        <RefreshCw className="w-4 h-4" />{" "}
+                        {tr("Restart & pasang", "Restart & install")}
                       </NeuButton>
                     ) : null}
                     {updateState.status !== "downloading" ? (
                       <NeuButton
-                        aria-label="Tutup notifikasi update"
+                        aria-label={tr("Tutup notifikasi update", "Dismiss update notice")}
                         onClick={() => setUpdateDismissed(true)}
                       >
                         <X className="w-4 h-4" />
@@ -279,18 +316,37 @@ export function App() {
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: EASE_SPRING }}
                   >
-                    {screen === "home" ? <HomeScreen /> : null}
-                    {screen === "ready" ? <ReadyScreen /> : null}
-                    {screen === "processing" ? <ProcessingScreen /> : null}
-                    {screen === "result" ? <ResultScreen /> : null}
-                    {screen === "history" ? <HistoryScreen /> : null}
-                    {screen === "compare" ? <CompareScreen /> : null}
-                    {screen === "automation" ? <AutomationScreen /> : null}
-                    {screen === "workflow" ? (
+                    {!engineReady ? (
+                      <div className="py-16 flex flex-col items-center gap-3 text-center">
+                        <Loader2
+                          className="w-6 h-6 animate-spin"
+                          style={{ color: "var(--accent)" }}
+                        />
+                        <p className="m-0 text-[14px] max-w-md" style={{ color: "var(--text-2)" }}>
+                          {tr(
+                            "Engine lokal sedang dinyalakan. Biasanya hanya beberapa detik.",
+                            "The local engine is starting. This usually takes a few seconds."
+                          )}
+                        </p>
+                      </div>
+                    ) : null}
+                    {engineReady && screen === "home" ? <HomeScreen /> : null}
+                    {engineReady && screen === "ready" ? <ReadyScreen /> : null}
+                    {engineReady && screen === "processing" ? <ProcessingScreen /> : null}
+                    {engineReady && screen === "result" ? <ResultScreen /> : null}
+                    {engineReady && screen === "history" ? <HistoryScreen /> : null}
+                    {engineReady && screen === "compare" ? <CompareScreen /> : null}
+                    {engineReady && screen === "automation" ? <AutomationScreen /> : null}
+                    {engineReady && screen === "providers" ? <ProvidersScreen /> : null}
+                    {engineReady && screen === "workflow" ? (
                       <div className="flex flex-col gap-4">
-                        <h1 className="text-[22px] font-bold m-0">{t.navWorkflow}</h1>
+                        <h1 className="text-[22px] font-bold m-0">{tr("Workflow", "Workflows")}</h1>
                         <p className="text-[14px] m-0" style={{ color: "var(--text-2)" }}>
-                          Workflow bawaan berjalan di n8n lokal ({runtime.n8nUrl}).
+                          {tr(
+                            "Workflow bawaan berjalan di n8n lokal",
+                            "Bundled workflows run on embedded n8n"
+                          )}{" "}
+                          ({runtime.n8nUrl ?? tr("menyiapkan…", "starting…")}).
                         </p>
                         <ul className="list-none p-0 m-0 flex flex-col gap-2.5 text-[14px]">
                           {[
@@ -306,22 +362,27 @@ export function App() {
                               style={{ background: "var(--bg)", borderColor: "var(--border)" }}
                             >
                               <span className="font-mono-num">{wf}</span>
-                              <span className="text-[12px] font-medium text-emerald-600">Aktif</span>
+                              <span className="text-[12px] font-medium text-emerald-600">
+                                {runtime.n8n === "ready"
+                                  ? tr("Aktif", "Active")
+                                  : tr("Menunggu n8n", "Waiting for n8n")}
+                              </span>
                             </li>
                           ))}
                         </ul>
                         <div>
                           <NeuButton
                             variant="primary"
+                            disabled={runtime.n8n !== "ready"}
                             onClick={() => void window.notulagentic.openN8nEditor()}
                           >
-                            {t.openN8nEditor}
+                            {tr("Buka editor n8n", "Open n8n editor")}
                           </NeuButton>
                         </div>
                       </div>
                     ) : null}
-                    {screen === "settings" ? (
-                      <SettingsScreen onOpenWizard={() => setWizardOpen(true)} />
+                    {engineReady && screen === "settings" ? (
+                      <SettingsScreen onOpenWelcome={() => setWelcomeOpen(true)} />
                     ) : null}
                   </motion.div>
                 </AnimatePresence>
@@ -344,7 +405,7 @@ export function App() {
           </div>
         </div>
 
-        <WizardScreen open={wizardOpen} onClose={() => setWizardOpen(false)} />
+        <WelcomeModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </div>
     </MotionConfig>

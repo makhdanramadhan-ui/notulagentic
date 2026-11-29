@@ -8,6 +8,7 @@ import {
   YAxis
 } from "recharts";
 import type { SheetTrend, SourceRef, Task } from "@notulagentic/shared";
+import { useText } from "../../i18n/useText";
 import { GlassPanel, SourceChip } from "./Primitives";
 
 export function StatCard({
@@ -82,10 +83,11 @@ export function TaskTable({
   onToggle: (taskId: string, done: boolean) => void;
   onSelectSource: (ref: SourceRef) => void;
 }) {
+  const tr = useText();
   if (tasks.length === 0) {
     return (
       <p className="text-[14px]" style={{ color: "var(--text-3)" }}>
-        Tidak ada kandidat tugas terdeteksi.
+        {tr("Tidak ada kandidat tugas terdeteksi.", "No task candidates detected.")}
       </p>
     );
   }
@@ -95,11 +97,11 @@ export function TaskTable({
       <table className="w-full border-collapse text-left text-[14px]">
         <thead>
           <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--text-3)" }}>
-            <th className="py-2 pr-3 w-10">Selesai</th>
-            <th className="py-2 pr-3">Apa</th>
-            <th className="py-2 pr-3">Siapa</th>
-            <th className="py-2 pr-3">Tenggat</th>
-            <th className="py-2">Sumber</th>
+            <th className="py-2 pr-3 w-10">{tr("Selesai", "Done")}</th>
+            <th className="py-2 pr-3">{tr("Apa", "What")}</th>
+            <th className="py-2 pr-3">{tr("Siapa", "Who")}</th>
+            <th className="py-2 pr-3">{tr("Tenggat", "Due")}</th>
+            <th className="py-2">{tr("Sumber", "Source")}</th>
           </tr>
         </thead>
         <tbody>
@@ -110,7 +112,7 @@ export function TaskTable({
                   type="checkbox"
                   checked={Boolean(t.done)}
                   onChange={(e) => onToggle(t.id, e.target.checked)}
-                  aria-label={`Tandai selesai: ${t.what}`}
+                  aria-label={tr(`Tandai selesai: ${t.what}`, `Mark done: ${t.what}`)}
                   className="w-5 h-5 cursor-pointer accent-indigo-600"
                 />
               </td>
@@ -141,41 +143,82 @@ export function TaskTable({
 }
 
 export function TradeoffTable() {
+  const tr = useText();
   const rows: Array<[string, string, string]> = [
     [
-      "Jenis ringkasan",
-      "Kalimat penting diambil apa adanya dari file",
-      "Ditulis ulang, lebih padat dan enak dibaca"
+      tr("Jenis ringkasan", "Summary style"),
+      tr("Kalimat penting diambil apa adanya dari file", "Key sentences taken as-is from the file"),
+      tr("Ditulis ulang, lebih padat dan enak dibaca", "Rewritten, more concise and readable")
     ],
     [
-      "Daftar tugas",
-      'Hanya kalimat yang mengandung kata seperti "tolong", "deadline", "besok"',
-      "Paham maksud: siapa, apa, kapan, walau diucapkan tidak langsung"
+      tr("Daftar tugas", "Tasks"),
+      tr(
+        'Hanya kalimat yang mengandung kata seperti "tolong", "deadline", "besok"',
+        'Only sentences with words like "please", "deadline", "tomorrow"'
+      ),
+      tr(
+        "Paham maksud: siapa, apa, kapan, walau diucapkan tidak langsung",
+        "Understands intent: who, what, when, even when implied"
+      )
     ],
     [
-      "Keputusan rapat",
-      "Tidak bisa dibedakan dari kalimat biasa",
-      "Dipisahkan: keputusan, risiko, hal yang menggantung"
-    ],
-    ["Konsistensi", "Selalu sama untuk file yang sama", "Bisa sedikit berbeda tiap kali dijalankan"],
-    [
-      "Risiko salah",
-      "Tidak mengarang, tapi bisa melewatkan poin penting",
-      "Bisa mengarang; tiap poin diberi rujukan agar bisa dicek"
+      tr("Keputusan rapat", "Meeting decisions"),
+      tr("Tidak bisa dibedakan dari kalimat biasa", "Not distinguished from ordinary sentences"),
+      tr(
+        "Dipisahkan: keputusan, risiko, hal yang menggantung",
+        "Separated into decisions, risks, and open items"
+      )
     ],
     [
-      "Privasi",
-      "100% di laptop",
-      "Lokal: tetap di laptop. Cloud: isi yang diproses dikirim ke provider"
+      tr("Konsistensi", "Consistency"),
+      tr("Selalu sama untuk file yang sama", "Always identical for the same file"),
+      tr("Bisa sedikit berbeda tiap kali dijalankan", "May vary slightly between runs")
     ],
-    ["Kecepatan", "Hitungan detik", "Lebih lambat, tergantung model dan panjang file"],
     [
-      "Biaya",
-      "Gratis",
-      "Lokal gratis tapi butuh laptop kuat; cloud gratis ada batas; berbayar per pemakaian"
+      tr("Risiko salah", "Error risk"),
+      tr(
+        "Tidak mengarang, tapi bisa melewatkan poin penting",
+        "Never invents, but can miss key points"
+      ),
+      tr(
+        "Bisa mengarang; tiap poin diberi rujukan agar bisa dicek",
+        "Can invent; every point cites a source so you can check"
+      )
     ],
-    ["Kebutuhan laptop", "Ringan", "Model lokal butuh RAM besar"],
-    ["Bahasa campur & gaul", "Kurang bagus", "Jauh lebih bagus"]
+    [
+      tr("Privasi", "Privacy"),
+      tr("100% di laptop", "100% on the laptop"),
+      tr(
+        "Lokal: tetap di laptop. Cloud: isi yang diproses dikirim ke provider",
+        "Local: stays on the laptop. Cloud: processed content goes to the provider"
+      )
+    ],
+    [
+      tr("Kecepatan", "Speed"),
+      tr("Hitungan detik", "Seconds"),
+      tr(
+        "Lebih lambat, tergantung model dan panjang file",
+        "Slower, depending on model and file length"
+      )
+    ],
+    [
+      tr("Biaya", "Cost"),
+      tr("Gratis", "Free"),
+      tr(
+        "Lokal gratis tapi butuh laptop kuat; cloud gratis ada batas; berbayar per pemakaian",
+        "Local is free but needs a strong laptop; free cloud has limits; paid is per use"
+      )
+    ],
+    [
+      tr("Kebutuhan laptop", "Hardware needs"),
+      tr("Ringan", "Light"),
+      tr("Model lokal butuh RAM besar", "Local models need plenty of RAM")
+    ],
+    [
+      tr("Bahasa campur & gaul", "Mixed language & slang"),
+      tr("Kurang bagus", "Weak"),
+      tr("Jauh lebih bagus", "Much better")
+    ]
   ];
 
   return (
@@ -183,9 +226,9 @@ export function TradeoffTable() {
       <table className="w-full border-collapse text-left text-[13px]">
         <thead>
           <tr style={{ borderBottom: "1px solid var(--border)" }}>
-            <th className="py-2 pr-3 font-semibold">Aspek</th>
-            <th className="py-2 pr-3 font-semibold">Tanpa LLM</th>
-            <th className="py-2 font-semibold">Dengan LLM</th>
+            <th className="py-2 pr-3 font-semibold">{tr("Aspek", "Aspect")}</th>
+            <th className="py-2 pr-3 font-semibold">{tr("Tanpa LLM", "Without LLM")}</th>
+            <th className="py-2 font-semibold">{tr("Dengan LLM", "With an LLM")}</th>
           </tr>
         </thead>
         <tbody>
