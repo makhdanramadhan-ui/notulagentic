@@ -43,10 +43,19 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForHttpOk(url: string, timeoutMs: number): Promise<void> {
+async function waitForHttpOk(
+  url: string,
+  timeoutMs: number,
+  proc?: ChildProcess | null,
+  getLastLog?: () => string
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastError = "";
   while (Date.now() < deadline) {
+    if (proc && proc.exitCode !== null) {
+      const tail = getLastLog?.() ? ` — ${getLastLog()}` : "";
+      throw new Error(`Process exited early with code ${proc.exitCode} while waiting for ${url}${tail}`);
+    }
     try {
       const res = await fetch(url);
       if (res.ok) return;
@@ -56,7 +65,8 @@ async function waitForHttpOk(url: string, timeoutMs: number): Promise<void> {
     }
     await sleep(300);
   }
-  throw new Error(`Timed out waiting for ${url} (${lastError})`);
+  const tail = getLastLog?.() ? ` — ${getLastLog()}` : "";
+  throw new Error(`Timed out waiting for ${url} (${lastError})${tail}`);
 }
 
 async function waitForWebhookRegistered(url: string, timeoutMs: number): Promise<void> {
@@ -263,14 +273,19 @@ export class RuntimeSupervisor {
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"]
       });
-      this.engineProc.stdout?.on("data", (chunk: Buffer) =>
-        this.log("engine", chunk.toString("utf8").trimEnd())
-      );
-      this.engineProc.stderr?.on("data", (chunk: Buffer) =>
-        this.log("engine", chunk.toString("utf8").trimEnd())
-      );
+      let lastEngineLog = "";
+      this.engineProc.stdout?.on("data", (chunk: Buffer) => {
+        const line = chunk.toString("utf8").trimEnd();
+        if (line) lastEngineLog = line.slice(-240);
+        this.log("engine", line);
+      });
+      this.engineProc.stderr?.on("data", (chunk: Buffer) => {
+        const line = chunk.toString("utf8").trimEnd();
+        if (line) lastEngineLog = line.slice(-240);
+        this.log("engine", line);
+      });
 
-      await waitForHttpOk(`${engineUrl}/health`, 15_000);
+      await waitForHttpOk(`${engineUrl}/health`, 30_000, this.engineProc, () => lastEngineLog);
       this.emitStatus({ engine: "ready", enginePid: this.engineProc.pid });
 
       const n8nEnv = this.buildN8nEnv(engineUrl, n8nPort, brokerPort);
@@ -294,14 +309,19 @@ export class RuntimeSupervisor {
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"]
       });
-      this.n8nProc.stdout?.on("data", (chunk: Buffer) =>
-        this.log("n8n", chunk.toString("utf8").trimEnd())
-      );
-      this.n8nProc.stderr?.on("data", (chunk: Buffer) =>
-        this.log("n8n", chunk.toString("utf8").trimEnd())
-      );
+      let lastN8nLog = "";
+      this.n8nProc.stdout?.on("data", (chunk: Buffer) => {
+        const line = chunk.toString("utf8").trimEnd();
+        if (line) lastN8nLog = line.slice(-240);
+        this.log("n8n", line);
+      });
+      this.n8nProc.stderr?.on("data", (chunk: Buffer) => {
+        const line = chunk.toString("utf8").trimEnd();
+        if (line) lastN8nLog = line.slice(-240);
+        this.log("n8n", line);
+      });
 
-      await waitForHttpOk(`${n8nUrl}/healthz/readiness`, 90_000);
+      await waitForHttpOk(`${n8nUrl}/healthz/readiness`, 180_000, this.n8nProc, () => lastN8nLog);
       await waitForWebhookRegistered(`${n8nUrl}/webhook/na/hello`, 30_000);
       await waitForWebhookRegistered(`${n8nUrl}/webhook/na/document`, 30_000);
       if (this.options.ownerCredentials) {

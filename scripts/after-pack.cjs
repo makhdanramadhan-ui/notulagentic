@@ -55,6 +55,10 @@ function copyTree(src, dest) {
 }
 
 module.exports = async function afterPack(context) {
+  if (process.env.NA_SKIP_AFTERPACK === "1") {
+    console.log("afterPack: skipped (NA_SKIP_AFTERPACK=1)");
+    return;
+  }
   const rootDir = path.resolve(__dirname, "..");
   const resourcesOut =
     context.electronPlatformName === "darwin"
