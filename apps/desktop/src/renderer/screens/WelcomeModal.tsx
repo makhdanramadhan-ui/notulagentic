@@ -126,6 +126,21 @@ export function WelcomeModal({ open, onClose }: { open: boolean; onClose: () => 
                   "Drop a file on Home: a document, spreadsheet, meeting recording, or WhatsApp chat export. NotulAgentic produces a summary, tasks, and decisions, and every point links back to its source."
                 )}
               </p>
+              <div className="p-4 rounded-[14px] flex flex-col gap-2" style={{ background: "var(--bg)" }}>
+                <strong>{tr("Apa itu LLM?", "What is an LLM?")}</strong>
+                <p className="m-0" style={{ color: "var(--text-2)" }}>
+                  {tr(
+                    "LLM (Large Language Model) adalah AI yang bisa membaca dan menulis seperti manusia, sejenis ChatGPT, Gemini, atau Claude. Di NotulAgentic, AI ini bertugas seperti asisten: membaca file Anda, memahami maksudnya, lalu menuliskan ringkasan, daftar tugas, dan keputusan dengan bahasa yang rapi.",
+                    "An LLM (Large Language Model) is an AI that can read and write like a person, like ChatGPT, Gemini, or Claude. In NotulAgentic it works like an assistant: it reads your file, understands what it means, then writes a clean summary, task list, and decisions."
+                  )}
+                </p>
+                <p className="m-0" style={{ color: "var(--text-2)" }}>
+                  {tr(
+                    "Hasilnya jauh lebih bagus daripada tanpa LLM: tanpa AI, aplikasi hanya bisa menyalin kalimat yang dianggap penting. Dengan AI, isi file benar-benar dipahami, jadi tugas yang disebut secara tidak langsung pun ikut tertangkap, dan Anda bisa bertanya lewat Chat. Setiap poin tetap diberi rujukan ke sumbernya supaya mudah dicek.",
+                    "The results are far better than without an LLM: without AI the app can only copy sentences it considers important. With AI the file is actually understood, so even tasks mentioned indirectly are caught, and you can ask questions in Chat. Every point still links to its source so you can check it."
+                  )}
+                </p>
+              </div>
               <ul className="m-0 pl-5 flex flex-col gap-1.5">
                 <li>
                   <strong>{tr("Tanpa LLM", "Without LLM")}</strong>:{" "}
