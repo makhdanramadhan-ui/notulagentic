@@ -29,6 +29,7 @@ const {
   Notification,
   powerSaveBlocker,
   safeStorage,
+  session,
   Tray
 } = electron;
 
@@ -621,14 +622,24 @@ ipcMain.handle("settings:set", async (_event, key: string, value: unknown) => {
   return true;
 });
 
-ipcMain.handle("n8n:open-editor", () => {
+ipcMain.handle("n8n:open-editor", async () => {
   const n8nUrl = supervisor?.getStatus().n8nUrl;
   if (!n8nUrl) return false;
+  const editorSession = session.fromPartition("n8n-editor");
+  const { owner } = loadOrCreateSecrets(app.getPath("userData"));
+  const login = await editorSession.fetch(`${n8nUrl}/rest/login`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ emailOrLdapLoginId: owner.email, password: owner.password })
+  });
+  if (!login.ok) throw new Error(`Login editor n8n gagal (HTTP ${login.status})`);
   const editorWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     title: "NotulAgentic — n8n Workflow Editor",
     webPreferences: {
+      session: editorSession,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
