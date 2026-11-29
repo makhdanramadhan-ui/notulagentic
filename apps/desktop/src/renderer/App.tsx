@@ -171,10 +171,12 @@ export function App() {
                   : tr("Tanpa LLM", "Without LLM")}
               </div>
               <div className="flex items-center gap-1.5" style={{ color: "var(--text-3)" }}>
-                {allReady ? null : <Loader2 className="w-3 h-3 animate-spin" />}
+                {allReady || runtime.error ? null : <Loader2 className="w-3 h-3 animate-spin" />}
                 {allReady
                   ? tr("Engine & n8n aktif", "Engine & n8n running")
-                  : tr("Menyiapkan engine & n8n…", "Starting engine & n8n…")}
+                  : runtime.error
+                    ? tr("Layanan berhenti, tekan Coba lagi", "Services stopped, press Retry")
+                    : tr("Menyiapkan engine & n8n…", "Starting engine & n8n…")}
               </div>
             </div>
           </nav>

@@ -37,10 +37,15 @@ export function StartupStatus({ status }: { status: RuntimeStatus }) {
               : tr("Menyiapkan layanan di latar belakang", "Starting background services")}
           </div>
           <p className="m-0 mt-1 text-[13px]" style={{ color: "var(--text-2)" }}>
-            {tr(
-              "Pembukaan pertama bisa memakan waktu 2 sampai 4 menit karena n8n disiapkan; pembukaan berikutnya sekitar 15 detik. Sambil menunggu, Anda sudah bisa mengatur bahasa dan menyambungkan provider LLM. Memproses file dan Automation aktif begitu semua siap.",
-              "The first launch can take 2 to 4 minutes while n8n is prepared; later launches take about 15 seconds. Meanwhile you can already set the language and connect an LLM provider. Processing files and Automation become available once everything is ready."
-            )}
+            {status.error
+              ? tr(
+                  "Biasanya ini terjadi saat laptop sedang berat, misalnya RAM hampir penuh. Data Anda aman. Tutup aplikasi lain yang tidak dipakai, lalu tekan Coba lagi. Riwayat, Konek Provider, dan Chat tetap bisa dipakai.",
+                  "This usually happens when the computer is under heavy load, for example when RAM is almost full. Your data is safe. Close apps you are not using, then press Retry. History, Connect Provider, and Chat still work."
+                )
+              : tr(
+                  "Pembukaan pertama bisa memakan waktu 2 sampai 4 menit karena n8n disiapkan; pembukaan berikutnya sekitar 15 detik. Sambil menunggu, Anda sudah bisa mengatur bahasa dan menyambungkan provider LLM. Memproses file dan Automation aktif begitu semua siap.",
+                  "The first launch can take 2 to 4 minutes while n8n is prepared; later launches take about 15 seconds. Meanwhile you can already set the language and connect an LLM provider. Processing files and Automation become available once everything is ready."
+                )}
           </p>
         </div>
         {status.error ? (
@@ -63,9 +68,10 @@ export function StartupStatus({ status }: { status: RuntimeStatus }) {
         ))}
       </ul>
       {status.error ? (
-        <p className="m-0 text-[12px] break-words" style={{ color: "var(--danger)" }}>
-          {status.error}
-        </p>
+        <details className="text-[12px]" style={{ color: "var(--text-3)" }}>
+          <summary className="cursor-pointer">{tr("Detail teknis", "Technical details")}</summary>
+          <p className="m-0 mt-1 break-words">{status.error}</p>
+        </details>
       ) : null}
     </GlassPanel>
   );

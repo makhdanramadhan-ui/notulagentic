@@ -191,6 +191,9 @@ export class RuntimeSupervisor {
       N8N_TEMPLATES_ENABLED: "false",
       N8N_HIRING_BANNER_ENABLED: "false",
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false",
+      DB_PING_INTERVAL_SECONDS: "15",
+      DB_PING_TIMEOUT_MS: "60000",
+      DB_PING_MAX_FAILURES_BEFORE_RECOVERY: "10",
       EXECUTIONS_DATA_SAVE_ON_SUCCESS: "none",
       EXECUTIONS_DATA_SAVE_ON_ERROR: "all",
       EXECUTIONS_DATA_PRUNE: "true",
@@ -321,7 +324,7 @@ export class RuntimeSupervisor {
         this.log("n8n", line);
       });
 
-      await waitForHttpOk(`${n8nUrl}/healthz/readiness`, 180_000, this.n8nProc, () => lastN8nLog);
+      await waitForHttpOk(`${n8nUrl}/healthz/readiness`, 600_000, this.n8nProc, () => lastN8nLog);
       await waitForWebhookRegistered(`${n8nUrl}/webhook/na/hello`, 30_000);
       await waitForWebhookRegistered(`${n8nUrl}/webhook/na/document`, 30_000);
       if (this.options.ownerCredentials) {
@@ -338,7 +341,11 @@ export class RuntimeSupervisor {
         n8n: this.status.n8n === "ready" ? "ready" : "error",
         error: message
       });
-      await this.stop();
+      if (this.status.engine === "ready") {
+        await this.stopN8n();
+      } else {
+        await this.stop();
+      }
       throw err;
     }
   }
@@ -387,13 +394,15 @@ export class RuntimeSupervisor {
     return SpikeHelloResponseSchema.parse(JSON.parse(text));
   }
 
+  private async stopN8n(): Promise<void> {
+    if (!this.n8nProc) return;
+    const proc = this.n8nProc;
+    this.n8nProc = null;
+    await killProcessTree(proc);
+  }
+
   async stop(): Promise<void> {
-    const tasks: Promise<void>[] = [];
-    if (this.n8nProc) {
-      const proc = this.n8nProc;
-      this.n8nProc = null;
-      tasks.push(killProcessTree(proc));
-    }
+    const tasks: Promise<void>[] = [this.stopN8n()];
     if (this.engineProc) {
       const proc = this.engineProc;
       this.engineProc = null;
