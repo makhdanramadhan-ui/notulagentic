@@ -38,7 +38,7 @@ describe("updater helpers", () => {
 });
 
 describe("AppUpdater", () => {
-  it("detects newer GitHub release and downloads NotulAgentic.exe", async () => {
+  it("detects a newer GitHub release and downloads the installer for this platform", async () => {
     const payload = Buffer.from("mock-installer-binary-content");
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), "na-updater-test-"));
     tempDirs.push(tmpDir);
@@ -54,17 +54,20 @@ describe("AppUpdater", () => {
             html_url: "https://github.com/owner/repo/releases/tag/v0.2.0",
             body: "Perbaikan performa dan auto-update",
             assets: [
-              {
-                name: "NotulAgentic.exe",
-                browser_download_url: `http://127.0.0.1:${port}/download/NotulAgentic.exe`,
-                size: payload.length
-              }
-            ]
+              "NotulAgentic.exe",
+              "NotulAgentic-mac-arm64.dmg",
+              "NotulAgentic-mac-x64.dmg",
+              "NotulAgentic.AppImage"
+            ].map((name) => ({
+              name,
+              browser_download_url: `http://127.0.0.1:${port}/download/installer`,
+              size: payload.length
+            }))
           })
         );
         return;
       }
-      if (req.url === "/download/NotulAgentic.exe") {
+      if (req.url === "/download/installer") {
         res.writeHead(200, {
           "content-type": "application/octet-stream",
           "content-length": String(payload.length)
