@@ -1,4 +1,4 @@
-import type { PresetId } from "@notulagentic/shared";
+import type { CliAgent, PresetId } from "@notulagentic/shared";
 
 export interface ProviderPreset {
   id: PresetId;
@@ -11,6 +11,7 @@ export interface ProviderPreset {
   supportsTranscription: boolean;
   docsUrl: string;
   note?: string;
+  cliAgent?: CliAgent;
 }
 
 export const FREE_TIER_DISCLAIMER =
@@ -73,7 +74,8 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     supportsJsonMode: true,
     supportsTranscription: false,
     docsUrl: "https://aistudio.google.com/apikey",
-    note: FREE_TIER_DISCLAIMER
+    note: FREE_TIER_DISCLAIMER,
+    cliAgent: "antigravity"
   },
   {
     id: "openrouter",
@@ -96,7 +98,8 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     defaultContextWindow: 128000,
     supportsJsonMode: true,
     supportsTranscription: true,
-    docsUrl: "https://platform.openai.com/api-keys"
+    docsUrl: "https://platform.openai.com/api-keys",
+    cliAgent: "codex"
   },
   {
     id: "anthropic",
@@ -107,7 +110,8 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     defaultContextWindow: 200000,
     supportsJsonMode: false,
     supportsTranscription: false,
-    docsUrl: "https://console.anthropic.com/settings/keys"
+    docsUrl: "https://console.anthropic.com/settings/keys",
+    cliAgent: "claude"
   },
   {
     id: "deepseek",

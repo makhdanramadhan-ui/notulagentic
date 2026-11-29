@@ -1,4 +1,5 @@
 import { z, type ZodType } from "zod";
+import { cliChatCompletion } from "./cliAgents.js";
 import {
   effortLevelsForModel,
   type PresetId,
@@ -106,6 +107,16 @@ const REASONING_TOKEN_BUDGET: Record<ReasoningEffort, number> = {
 export async function callChatCompletion(
   opts: ChatCompletionOptions
 ): Promise<ChatCompletionResult> {
+  if (opts.profile.connection === "cli" && opts.profile.cliAgent) {
+    const start = Date.now();
+    const res = await cliChatCompletion(
+      opts.profile.cliAgent,
+      opts.profile.defaultModel,
+      opts.messages,
+      opts.profile.defaultEffort
+    );
+    return { content: res.content, usage: res.usage, latencyMs: Date.now() - start };
+  }
   const baseUrl = opts.profile.baseUrl.replace(/\/$/, "");
   const body: Record<string, unknown> = {
     model: opts.profile.defaultModel,

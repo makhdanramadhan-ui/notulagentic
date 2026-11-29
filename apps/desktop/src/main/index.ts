@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import type {
   ChatSession,
+  CliAgent,
+  CliAgentStatus,
   ChatSessionDetail,
   CreateJobRequest,
   JobEvent,
@@ -22,6 +24,7 @@ import {
   type OwnerCredentials
 } from "./supervisor.js";
 import { AppUpdater, type UpdateState } from "./updater.js";
+import { openLoginTerminal } from "./cliLogin.js";
 
 const {
   app,
@@ -573,6 +576,7 @@ ipcMain.handle(
       apiKey?: string;
       preset?: string;
       profileId?: string;
+      cliAgent?: CliAgent;
     }
   ) => {
     const res = await engineJson<{ ok: true; models: ProviderModel[] }>("/llm/models", {
@@ -582,6 +586,17 @@ ipcMain.handle(
     return res.models;
   }
 );
+
+ipcMain.handle("cli:status", async (_event, agent: CliAgent) => {
+  const res = await engineJson<{ ok: true; status: CliAgentStatus }>(
+    `/llm/cli/${encodeURIComponent(agent)}/status`
+  );
+  return res.status;
+});
+
+ipcMain.handle("cli:login", (_event, agent: CliAgent) => {
+  openLoginTerminal(agent);
+});
 
 ipcMain.handle(
   "llm:test",

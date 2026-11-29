@@ -83,10 +83,27 @@ export const PresetIdSchema = z.enum([
 ]);
 export type PresetId = z.infer<typeof PresetIdSchema>;
 
+export const CliAgentSchema = z.enum(["codex", "claude", "antigravity"]);
+export type CliAgent = z.infer<typeof CliAgentSchema>;
+
+export const ProviderConnectionSchema = z.enum(["api", "cli"]);
+export type ProviderConnection = z.infer<typeof ProviderConnectionSchema>;
+
+export const CliAgentStatusSchema = z.object({
+  agent: CliAgentSchema,
+  installed: z.boolean(),
+  version: z.string().optional(),
+  loggedIn: z.boolean(),
+  detail: z.string().optional()
+});
+export type CliAgentStatus = z.infer<typeof CliAgentStatusSchema>;
+
 export const ProviderProfileSchema = z.object({
   id: z.string().min(1),
   preset: PresetIdSchema,
   label: z.string().min(1),
+  connection: ProviderConnectionSchema.optional(),
+  cliAgent: CliAgentSchema.optional(),
   baseUrl: z.string().url(),
   apiKeyRef: z.string().optional(),
   defaultModel: z.string().min(1),

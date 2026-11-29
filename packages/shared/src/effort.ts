@@ -4,6 +4,7 @@ const FULL: ReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];
 const STANDARD: ReasoningEffort[] = ["low", "medium", "high"];
 
 const EFFORT_RULES: Array<[RegExp, ReasoningEffort[]]> = [
+  [/-(low|medium|high|xhigh)$/, []],
   [/claude-(instant|1|2)|claude-3-(haiku|sonnet|opus)|claude-3-5/, []],
   [/claude|haiku|sonnet|opus|fable/, FULL],
   [/deepseek-(chat|coder)|deepseek-v[23](?![.\d])/, []],

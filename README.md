@@ -31,6 +31,7 @@ Deterministic mode and OpenAI-compatible LLM mode are supported for documents, s
 The **Connect Provider** page manages everything model-related in one place:
 
 - **Providers:** add any preset below (or any OpenAI-compatible endpoint), with step-by-step setup guides. The model list is fetched live from the provider, including each model's context window when the provider reports it.
+- **Account sign-in (OAuth):** OpenAI, Anthropic, and Google can use your ChatGPT, Claude, or Google plan instead of an API key. NotulAgentic drives the official Codex CLI, Claude Code, or Antigravity CLI installed on your machine, so sign-in and plan usage stay on the route each provider allows.
 - **Reasoning effort:** choose `none` to `xhigh` per provider, per workflow, or per routine. When an effort is set, temperature is not sent and extra output tokens are reserved for reasoning.
 - **Model per workflow:** assign a provider, model, and effort to each input type (document, data, meeting, chat). The Ready screen preselects it, and each automation routine can pick its own model.
 - **Chat & sessions:** saved chat sessions with any connected model, a live context meter (system, skill, attachments, history), manual **Compact**, automatic compaction at 85% of the context window, and History results attachable as context.

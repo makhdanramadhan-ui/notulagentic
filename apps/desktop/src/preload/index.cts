@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type {
+  CliAgent,
+  CliAgentStatus,
   ChatSession,
   ChatSessionDetail,
   CreateChatSession,
@@ -93,7 +95,10 @@ export interface NotulAgenticApi {
     apiKey?: string;
     preset?: PresetId;
     profileId?: string;
+    cliAgent?: CliAgent;
   }) => Promise<ProviderModel[]>;
+  getCliStatus: (agent: CliAgent) => Promise<CliAgentStatus>;
+  openCliLogin: (agent: CliAgent) => Promise<void>;
   testLlmConnection: (payload: {
     profile: ProviderProfile;
     apiKey?: string;
@@ -193,6 +198,8 @@ const api: NotulAgenticApi = {
   getLlmPresets: () => ipcRenderer.invoke("llm:presets"),
   detectLocalLlm: () => ipcRenderer.invoke("llm:detect-local"),
   listProviderModels: (payload) => ipcRenderer.invoke("llm:list-models", payload),
+  getCliStatus: (agent) => ipcRenderer.invoke("cli:status", agent),
+  openCliLogin: (agent) => ipcRenderer.invoke("cli:login", agent),
   testLlmConnection: (payload) => ipcRenderer.invoke("llm:test", payload),
   listProviders: () => ipcRenderer.invoke("providers:list"),
   saveProvider: (payload) => ipcRenderer.invoke("providers:save", payload),

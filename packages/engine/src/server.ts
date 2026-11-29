@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  CliAgentSchema,
   CreateJobRequestSchema,
   EngineHealthSchema,
   InputTypeSchema,
@@ -24,6 +25,7 @@ import {
   detectLocalProviders,
   listProviderModels
 } from "./llm/client.js";
+import { cliAgentStatus, listCliModels } from "./llm/cliAgents.js";
 import { PROVIDER_PRESETS } from "./llm/presets.js";
 import { detectFile } from "./parsers/detect.js";
 import { EngineStore } from "./store/database.js";
@@ -384,10 +386,24 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
       apiKey?: string;
       preset?: string;
       profileId?: string;
+      cliAgent?: string;
     };
     const stored = body?.profileId
       ? store.listProviders().find((p) => p.id === body.profileId)
       : undefined;
+    const cliAgent = CliAgentSchema.safeParse(body?.cliAgent ?? stored?.cliAgent).data;
+    if (cliAgent && (body?.cliAgent || stored?.connection === "cli")) {
+      try {
+        const models = await listCliModels(cliAgent);
+        if (stored) store.setSetting(modelCatalogKey(stored.id), models);
+        return { ok: true, models };
+      } catch (err) {
+        return reply.code(502).send({
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+    }
     const baseUrl = body?.baseUrl ?? stored?.baseUrl;
     if (!baseUrl) {
       return reply.code(400).send({ ok: false, error: "baseUrl is required" });
@@ -404,6 +420,12 @@ export function createEngineServer(options: EngineOptions): FastifyInstance {
         error: err instanceof Error ? err.message : String(err)
       });
     }
+  });
+
+  app.get("/llm/cli/:agent/status", async (request, reply) => {
+    const agent = CliAgentSchema.safeParse((request.params as { agent?: string }).agent);
+    if (!agent.success) return reply.code(400).send({ ok: false, error: "invalid_agent" });
+    return { ok: true, status: await cliAgentStatus(agent.data) };
   });
 
   app.post("/llm/test", async (request, reply) => {

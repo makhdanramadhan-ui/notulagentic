@@ -13,7 +13,8 @@ describe("effortLevelsForModel", () => {
     ["qwen2.5:7b", []],
     ["llama3.1:8b", []],
     ["claude-3-5-sonnet-latest", []],
-    ["FREEGACOR", ["low", "medium", "high"]]
+    ["FREEGACOR", ["low", "medium", "high"]],
+    ["gemini-4-neon-high", []]
   ])("%s", (model, levels) => {
     expect(effortLevelsForModel(model)).toEqual(levels);
   });

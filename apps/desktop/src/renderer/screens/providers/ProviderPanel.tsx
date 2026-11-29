@@ -12,18 +12,21 @@ import {
   X
 } from "lucide-react";
 import type {
+  CliAgentStatus,
   PresetId,
+  ProviderConnection,
   ProviderModel,
   ProviderProfile,
   ReasoningEffort
 } from "@notulagentic/shared";
 import { EffortSelect, loadModelCatalog, modelOptions } from "../../components/ModelPicker";
 import { ComboInput, Select } from "../../components/ui/Select";
-import { GlassPanel, NeuButton } from "../../components/ui/Primitives";
+import { GlassPanel, NeuButton, NeuSegmented } from "../../components/ui/Primitives";
 import { useText } from "../../i18n/useText";
 import { errorText } from "../../lib/errorText";
 import { useUiStore } from "../../store/uiStore";
 import type { ProviderPresetInfo } from "../../vite-env";
+import { CLI_AGENT_INFO, CliConnect } from "./CliConnect";
 import { PROVIDER_GUIDES } from "./providerGuides";
 
 const CATEGORY_ORDER: ProviderPresetInfo["category"][] = [
@@ -38,6 +41,7 @@ interface FormState {
   id: string | null;
   apiKeyRef?: string;
   preset: PresetId;
+  connection: ProviderConnection;
   label: string;
   baseUrl: string;
   model: string;
@@ -49,6 +53,7 @@ function formFromPreset(preset: ProviderPresetInfo): FormState {
   return {
     id: null,
     preset: preset.id,
+    connection: "api",
     label: preset.label,
     baseUrl: preset.baseUrl,
     model: preset.defaultModel,
@@ -74,6 +79,7 @@ export function ProviderPanel({
   const [fetching, setFetching] = useState(false);
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [cliStatus, setCliStatus] = useState<CliAgentStatus | null>(null);
   const [local, setLocal] = useState<{
     ollama: { available: boolean; models: string[] };
     lmstudio: { available: boolean; models: string[] };
@@ -116,11 +122,18 @@ export function ProviderPanel({
     setStatus(null);
   }
 
+  function chooseConnection(connection: ProviderConnection) {
+    update({ connection, model: connection === "cli" ? "" : (preset?.defaultModel ?? "") });
+    setModels([]);
+    setCliStatus(null);
+  }
+
   function startEdit(profile: ProviderProfile) {
     setForm({
       id: profile.id,
       apiKeyRef: profile.apiKeyRef,
       preset: profile.preset,
+      connection: profile.connection ?? "api",
       label: profile.label,
       baseUrl: profile.baseUrl,
       model: profile.defaultModel,
@@ -133,18 +146,23 @@ export function ProviderPanel({
 
   if (!form) return null;
   const guide = PROVIDER_GUIDES[form.preset];
+  const cliAgent = form.connection === "cli" ? preset?.cliAgent : undefined;
 
   async function fetchModels() {
     if (!form) return;
     setFetching(true);
     setStatus(null);
     try {
-      const list = await window.notulagentic.listProviderModels({
-        baseUrl: form.baseUrl.trim(),
-        apiKey: form.apiKey.trim() || undefined,
-        apiKeyRef: form.apiKey.trim() ? undefined : form.apiKeyRef,
-        preset: form.preset
-      });
+      const list = await window.notulagentic.listProviderModels(
+        cliAgent
+          ? { cliAgent }
+          : {
+              baseUrl: form.baseUrl.trim(),
+              apiKey: form.apiKey.trim() || undefined,
+              apiKeyRef: form.apiKey.trim() ? undefined : form.apiKeyRef,
+              preset: form.preset
+            }
+      );
       setModels(list);
       if (list.length > 0 && !list.some((m) => m.id === form.model)) update({ model: list[0]!.id });
       setStatus({
@@ -173,6 +191,8 @@ export function ProviderPanel({
     return {
       id,
       preset: form!.preset,
+      connection: form!.connection,
+      ...(cliAgent ? { cliAgent } : {}),
       label: form!.label.trim() || preset?.label || "Provider",
       baseUrl: form!.baseUrl.trim(),
       apiKeyRef: form!.apiKeyRef,
@@ -337,90 +357,133 @@ export function ProviderPanel({
           />
         </label>
 
-        <div
-          className="p-4 rounded-[14px] text-[13px] flex flex-col gap-2"
-          style={{ background: "var(--bg)" }}
-        >
-          <div className="font-semibold">{tr("Cara menyambungkan", "How to connect")}</div>
-          <ol
-            className="m-0 pl-5 list-decimal flex flex-col gap-1"
-            style={{ color: "var(--text-2)" }}
-          >
-            {guide.steps[lang].map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          {preset?.docsUrl ? (
-            <div>
-              <a
-                href={preset.docsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-medium"
-                style={{ color: "var(--accent-link)" }}
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                {guide.needsKey
-                  ? tr("Ambil API key", "Get API key")
-                  : tr("Buka situs resmi", "Open official site")}
-              </a>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-[13px]">
-            {tr("Nama profil", "Profile name")}
-            <input
-              value={form.label}
-              onChange={(e) => update({ label: e.target.value })}
-              className="neu-inset px-3 py-2 min-h-[40px]"
+        {preset?.cliAgent ? (
+          <div className="flex flex-col gap-1 text-[13px]">
+            {tr("Cara masuk", "Sign-in method")}
+            <NeuSegmented<ProviderConnection>
+              ariaLabel={tr("Cara masuk", "Sign-in method")}
+              value={form.connection}
+              onChange={chooseConnection}
+              options={[
+                { value: "api", label: "API key" },
+                {
+                  value: "cli",
+                  label: tr(
+                    `Login akun (OAuth via ${CLI_AGENT_INFO[preset.cliAgent].name})`,
+                    `Account sign-in (OAuth via ${CLI_AGENT_INFO[preset.cliAgent].name})`
+                  )
+                }
+              ]}
             />
-          </label>
-          <label className="flex flex-col gap-1 text-[13px]">
-            Base URL
-            <input
-              value={form.baseUrl}
-              onChange={(e) => update({ baseUrl: e.target.value })}
-              className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
-            />
-          </label>
-        </div>
-
-        <label className="flex flex-col gap-1 text-[13px]">
-          {guide.needsKey
-            ? tr(
-                "API Key (disimpan terenkripsi di laptop ini, tidak pernah dikirim ke n8n)",
-                "API Key (stored encrypted on this laptop, never sent to n8n)"
-              )
-            : tr("API Key (opsional)", "API Key (optional)")}
-          <div className="flex gap-2">
-            <input
-              type={showKey ? "text" : "password"}
-              value={form.apiKey}
-              onChange={(e) => update({ apiKey: e.target.value })}
-              placeholder={
-                form.id && form.apiKeyRef
-                  ? tr("Kosongkan untuk memakai key tersimpan", "Leave empty to keep the saved key")
-                  : "sk-..."
-              }
-              className="neu-inset px-3 py-2 min-h-[40px] flex-1 font-mono-num"
-            />
-            <NeuButton
-              aria-label={
-                showKey
-                  ? tr("Sembunyikan API key", "Hide API key")
-                  : tr("Tampilkan API key", "Show API key")
-              }
-              onClick={() => setShowKey(!showKey)}
-            >
-              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </NeuButton>
           </div>
-        </label>
+        ) : null}
+
+        {cliAgent ? (
+          <>
+            <CliConnect agent={cliAgent} onStatus={setCliStatus} />
+            <label className="flex flex-col gap-1 text-[13px]">
+              {tr("Nama profil", "Profile name")}
+              <input
+                value={form.label}
+                onChange={(e) => update({ label: e.target.value })}
+                className="neu-inset px-3 py-2 min-h-[40px]"
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <div
+              className="p-4 rounded-[14px] text-[13px] flex flex-col gap-2"
+              style={{ background: "var(--bg)" }}
+            >
+              <div className="font-semibold">{tr("Cara menyambungkan", "How to connect")}</div>
+              <ol
+                className="m-0 pl-5 list-decimal flex flex-col gap-1"
+                style={{ color: "var(--text-2)" }}
+              >
+                {guide.steps[lang].map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              {preset?.docsUrl ? (
+                <div>
+                  <a
+                    href={preset.docsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium"
+                    style={{ color: "var(--accent-link)" }}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    {guide.needsKey
+                      ? tr("Ambil API key", "Get API key")
+                      : tr("Buka situs resmi", "Open official site")}
+                  </a>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[13px]">
+                {tr("Nama profil", "Profile name")}
+                <input
+                  value={form.label}
+                  onChange={(e) => update({ label: e.target.value })}
+                  className="neu-inset px-3 py-2 min-h-[40px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[13px]">
+                Base URL
+                <input
+                  value={form.baseUrl}
+                  onChange={(e) => update({ baseUrl: e.target.value })}
+                  className="neu-inset px-3 py-2 min-h-[40px] font-mono-num"
+                />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1 text-[13px]">
+              {guide.needsKey
+                ? tr(
+                    "API Key (disimpan terenkripsi di laptop ini, tidak pernah dikirim ke n8n)",
+                    "API Key (stored encrypted on this laptop, never sent to n8n)"
+                  )
+                : tr("API Key (opsional)", "API Key (optional)")}
+              <div className="flex gap-2">
+                <input
+                  type={showKey ? "text" : "password"}
+                  value={form.apiKey}
+                  onChange={(e) => update({ apiKey: e.target.value })}
+                  placeholder={
+                    form.id && form.apiKeyRef
+                      ? tr(
+                          "Kosongkan untuk memakai key tersimpan",
+                          "Leave empty to keep the saved key"
+                        )
+                      : "sk-..."
+                  }
+                  className="neu-inset px-3 py-2 min-h-[40px] flex-1 font-mono-num"
+                />
+                <NeuButton
+                  aria-label={
+                    showKey
+                      ? tr("Sembunyikan API key", "Hide API key")
+                      : tr("Tampilkan API key", "Show API key")
+                  }
+                  onClick={() => setShowKey(!showKey)}
+                >
+                  {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </NeuButton>
+              </div>
+            </label>
+          </>
+        )}
 
         <div className="flex flex-wrap gap-2">
-          <NeuButton disabled={fetching || !form.baseUrl.trim()} onClick={() => void fetchModels()}>
+          <NeuButton
+            disabled={fetching || (cliAgent ? !cliStatus?.loggedIn : !form.baseUrl.trim())}
+            onClick={() => void fetchModels()}
+          >
             <Download className={`w-4 h-4 ${fetching ? "animate-pulse" : ""}`} />
             {fetching ? tr("Mengambil…", "Fetching…") : tr("Ambil daftar model", "Fetch models")}
           </NeuButton>
@@ -504,7 +567,13 @@ export function ProviderPanel({
                     style={{ color: "var(--text-3)" }}
                   >
                     {p.defaultModel}
-                    {p.defaultEffort ? ` · effort ${p.defaultEffort}` : ""} · {p.baseUrl}
+                    {p.defaultEffort ? ` · effort ${p.defaultEffort}` : ""} ·{" "}
+                    {p.connection === "cli" && p.cliAgent
+                      ? tr(
+                          `login akun via ${CLI_AGENT_INFO[p.cliAgent].name}`,
+                          `account sign-in via ${CLI_AGENT_INFO[p.cliAgent].name}`
+                        )
+                      : p.baseUrl}
                   </div>
                 </div>
                 <div className="flex gap-2">

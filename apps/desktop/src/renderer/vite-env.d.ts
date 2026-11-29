@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import type {
+  CliAgent,
+  CliAgentStatus,
   AllowedFolder,
   BuilderResponse,
   ChatSession,
@@ -67,6 +69,7 @@ export interface ProviderPresetInfo {
   supportsTranscription: boolean;
   docsUrl: string;
   note?: string;
+  cliAgent?: CliAgent;
 }
 
 interface NotulAgenticApi {
@@ -117,7 +120,10 @@ interface NotulAgenticApi {
     apiKey?: string;
     preset?: PresetId;
     profileId?: string;
+    cliAgent?: CliAgent;
   }) => Promise<ProviderModel[]>;
+  getCliStatus: (agent: CliAgent) => Promise<CliAgentStatus>;
+  openCliLogin: (agent: CliAgent) => Promise<void>;
   testLlmConnection: (payload: {
     profile: ProviderProfile;
     apiKey?: string;
