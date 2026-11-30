@@ -155,6 +155,7 @@ interface NotulAgenticApi {
   installUpdate: () => Promise<boolean>;
   openFolderDialog: () => Promise<string | null>;
   getLoginItem: () => Promise<boolean>;
+  setTitleBarTheme: (theme: "light" | "dark") => Promise<void>;
   setLoginItem: (enabled: boolean) => Promise<boolean>;
   getRoutinesCatalog: () => Promise<{
     ok: true;

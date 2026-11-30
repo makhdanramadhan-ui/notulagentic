@@ -19,6 +19,7 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useText } from "./i18n/useText";
 import { useUiStore, type Screen } from "./store/uiStore";
 import type { UpdateState } from "./vite-env";
+import { TitleBar } from "./components/TitleBar";
 import { AuroraBackground, NeuButton, ToastStack } from "./components/ui/Primitives";
 import { AutomationScreen } from "./screens/AutomationScreen";
 import { CompareScreen } from "./screens/CompareScreen";
@@ -53,6 +54,7 @@ export function App() {
   const [providerCount, setProviderCount] = useState(0);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [hoveredNav, setHoveredNav] = useState<Screen | null>(null);
   const tr = useText();
 
   useEffect(() => {
@@ -77,6 +79,10 @@ export function App() {
     root.setAttribute("data-reduced-motion", String(reducedMotion));
   }, [theme, reducedTransparency, reducedMotion]);
 
+  useEffect(() => {
+    void window.notulagentic.setTitleBarTheme(theme);
+  }, [theme]);
+
   const engineReady = runtime.engine === "ready";
   const allReady = engineReady && runtime.workflow === "ready" && runtime.n8n === "ready";
 
@@ -100,15 +106,19 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
-      <div className="relative min-h-screen flex flex-col">
+      <div className="relative min-h-screen flex flex-col pt-10">
         <AuroraBackground />
+        <TitleBar
+          title={navItems.find((n) => n.id === screen)?.label ?? tr("NotulAgentic", "NotulAgentic")}
+          update={updateState}
+        />
 
         <div className="relative z-10 flex-1 flex gap-4 p-4 max-w-[1600px] w-full mx-auto">
           <nav
             aria-label={tr("Navigasi utama", "Main navigation")}
             className="w-[236px] shrink-0 hidden md:flex flex-col justify-between glass-panel p-4"
           >
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5" onMouseLeave={() => setHoveredNav(null)}>
               <div className="px-2.5 py-2 mb-2 flex items-center gap-2.5">
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center"
@@ -133,9 +143,25 @@ export function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setScreen(item.id)}
+                    onMouseEnter={() => setHoveredNav(item.id)}
+                    onFocus={() => setHoveredNav(item.id)}
+                    onBlur={() => setHoveredNav(null)}
                     className="relative min-h-[42px] px-3.5 py-2 rounded-[12px] flex items-center gap-3 text-[14px] font-medium border-0 bg-transparent cursor-pointer"
                     style={{ color: active ? "var(--accent-text)" : "var(--text)" }}
                   >
+                    {hoveredNav === item.id && !active ? (
+                      <motion.span
+                        layoutId="sidebar-hover-pill"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                        className="absolute inset-0 rounded-[12px]"
+                        style={{
+                          background: "var(--glass-strong)",
+                          boxShadow: "var(--neu-raised-sm)"
+                        }}
+                      />
+                    ) : null}
                     {active ? (
                       <motion.span
                         layoutId="sidebar-active-pill"
@@ -147,8 +173,14 @@ export function App() {
                         }}
                       />
                     ) : null}
-                    <Icon className="relative z-10 w-4 h-4" />
-                    <span className="relative z-10">{item.label}</span>
+                    <motion.span
+                      className="relative z-10 flex items-center gap-3"
+                      animate={{ x: hoveredNav === item.id && !active ? 3 : 0 }}
+                      transition={{ type: "spring", stiffness: 520, damping: 34 }}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </motion.span>
                   </button>
                 );
               })}

@@ -68,6 +68,17 @@ let keepInTray = true;
 const BACKGROUND_ARG = "--background";
 const testRun = process.env.NA_ELECTRON_SMOKE === "1" || process.env.NA_M2_E2E === "1";
 const gotSingleInstanceLock = testRun || app.requestSingleInstanceLock();
+const TITLE_BAR_HEIGHT = 40;
+const TITLE_BAR_COLORS = {
+  light: { color: "#e9eef6", symbolColor: "#0f172a" },
+  dark: { color: "#141821", symbolColor: "#f1f5f9" }
+} as const;
+type TitleBarTheme = keyof typeof TITLE_BAR_COLORS;
+let titleBarTheme: TitleBarTheme = "light";
+
+function titleBarOverlay(): Electron.TitleBarOverlayOptions {
+  return { ...TITLE_BAR_COLORS[titleBarTheme], height: TITLE_BAR_HEIGHT };
+}
 const activeSseControllers = new Map<string, AbortController>();
 
 function broadcastUpdateState(state: UpdateState): void {
@@ -213,6 +224,9 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 680,
     autoHideMenuBar: true,
+    titleBarStyle: "hidden",
+    titleBarOverlay: process.platform === "darwin" ? true : titleBarOverlay(),
+    backgroundColor: TITLE_BAR_COLORS[titleBarTheme].color,
     show: process.env.NA_ELECTRON_SMOKE !== "1" && process.env.NA_M2_E2E !== "1",
     title: "NotulAgentic",
     webPreferences: {
@@ -782,6 +796,14 @@ ipcMain.handle("dialog:open-folder", async () => {
   });
   if (result.canceled || result.filePaths.length === 0) return null;
   return result.filePaths[0] ?? null;
+});
+
+ipcMain.handle("window:title-bar-theme", (_event, theme: string) => {
+  if (theme !== "light" && theme !== "dark") return;
+  titleBarTheme = theme;
+  if (process.platform !== "darwin" && mainWindow) {
+    mainWindow.setTitleBarOverlay(titleBarOverlay());
+  }
 });
 
 ipcMain.handle("app:login-item-get", () => isOpenAtLogin());

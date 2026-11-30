@@ -130,6 +130,7 @@ export interface NotulAgenticApi {
   installUpdate: () => Promise<boolean>;
   openFolderDialog: () => Promise<string | null>;
   getLoginItem: () => Promise<boolean>;
+  setTitleBarTheme: (theme: "light" | "dark") => Promise<void>;
   setLoginItem: (enabled: boolean) => Promise<boolean>;
   getRoutinesCatalog: () => Promise<unknown>;
   listRoutines: () => Promise<unknown[]>;
@@ -231,6 +232,7 @@ const api: NotulAgenticApi = {
   installUpdate: () => ipcRenderer.invoke("updater:install"),
   openFolderDialog: () => ipcRenderer.invoke("dialog:open-folder"),
   getLoginItem: () => ipcRenderer.invoke("app:login-item-get"),
+  setTitleBarTheme: (theme) => ipcRenderer.invoke("window:title-bar-theme", theme),
   setLoginItem: (enabled) => ipcRenderer.invoke("app:login-item-set", enabled),
   getRoutinesCatalog: () => ipcRenderer.invoke("routines:catalog"),
   listRoutines: () => ipcRenderer.invoke("routines:list"),
