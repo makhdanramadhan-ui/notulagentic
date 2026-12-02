@@ -97,12 +97,12 @@
   !endif
 !macroend
 
+!macro customInstallMode
+  StrCpy $isForceCurrentInstall "1"
+!macroend
+
 !macro customInstall
   CreateDirectory "$INSTDIR\data"
-  ${if} $installMode == "all"
-    nsExec::Exec `"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant *S-1-5-32-545:(OI)(CI)M /T /Q`
-    Pop $R2
-  ${endif}
 !macroend
 
 !macro customUnInstall
