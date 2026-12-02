@@ -60,4 +60,18 @@ describe("migrateLegacyData", () => {
     expect(readFileSync(path.join(target, "notulagentic.db"), "utf8")).toBe("current");
     expect(readFileSync(path.join(legacy, "notulagentic.db"), "utf8")).toBe("old");
   });
+
+  it("removes the empty default folder Electron recreates on every launch", () => {
+    const base = sandbox();
+    const legacy = path.join(base, "appdata", "@notulagentic", "desktop");
+    const target = path.join(base, "install", "data");
+    mkdirSync(legacy, { recursive: true });
+    mkdirSync(target, { recursive: true });
+    writeFileSync(path.join(target, "notulagentic.db"), "current");
+
+    expect(migrateLegacyData(legacy, target)).toBe(false);
+
+    expect(existsSync(path.join(base, "appdata", "@notulagentic"))).toBe(false);
+    expect(readFileSync(path.join(target, "notulagentic.db"), "utf8")).toBe("current");
+  });
 });

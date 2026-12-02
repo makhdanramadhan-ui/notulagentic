@@ -22,20 +22,23 @@ export function migrateLegacyData(legacyDir: string, targetDir: string): boolean
   if (path.resolve(legacyDir) === path.resolve(targetDir) || !existsSync(legacyDir)) {
     return false;
   }
-  if (existsSync(targetDir) && readdirSync(targetDir).length > 0) {
+  const hasLegacyData = readdirSync(legacyDir).length > 0;
+  if (hasLegacyData && existsSync(targetDir) && readdirSync(targetDir).length > 0) {
     return false;
   }
 
-  const stagingDir = `${targetDir}.migrating`;
-  rmSync(stagingDir, { recursive: true, force: true });
-  cpSync(legacyDir, stagingDir, { recursive: true });
-  rmSync(targetDir, { recursive: true, force: true });
-  renameSync(stagingDir, targetDir);
+  if (hasLegacyData) {
+    const stagingDir = `${targetDir}.migrating`;
+    rmSync(stagingDir, { recursive: true, force: true });
+    cpSync(legacyDir, stagingDir, { recursive: true });
+    rmSync(targetDir, { recursive: true, force: true });
+    renameSync(stagingDir, targetDir);
+  }
   rmSync(legacyDir, { recursive: true, force: true });
 
   const legacyParent = path.dirname(legacyDir);
   if (existsSync(legacyParent) && readdirSync(legacyParent).length === 0) {
     rmdirSync(legacyParent);
   }
-  return true;
+  return hasLegacyData;
 }
