@@ -103,6 +103,11 @@
 
 !macro customInstall
   CreateDirectory "$INSTDIR\data"
+  !ifdef APP_INSTALLER_STORE_FILE
+    Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    ${StdUtils.GetParentPath} $R2 "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    RMDir $R2
+  !endif
 !macroend
 
 !macro customUnInstall
