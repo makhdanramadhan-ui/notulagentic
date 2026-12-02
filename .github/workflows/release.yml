@@ -103,7 +103,7 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         shell: bash
         run: |
-          ARTIFACT_PATH="apps/desktop/release/NotulAgentic.exe"
+          ARTIFACT_PATH="apps/desktop/release/notulagentic_installer.exe"
           if [ ! -f "$ARTIFACT_PATH" ]; then
             echo "Expected artifact not found: $ARTIFACT_PATH"
             ls -la apps/desktop/release || true

@@ -61,7 +61,7 @@ export function selectPlatformAsset(
   arch: string = process.arch
 ): GithubReleaseAsset | null {
   if (platform === "win32") {
-    const exact = assets.find((a) => a.name.toLowerCase() === "notulagentic.exe");
+    const exact = assets.find((a) => a.name.toLowerCase() === "notulagentic_installer.exe");
     if (exact) return exact;
     return assets.find((a) => a.name.toLowerCase().endsWith(".exe")) ?? null;
   }

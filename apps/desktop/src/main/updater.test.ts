@@ -25,12 +25,12 @@ describe("updater helpers", () => {
   it("selects the matching installer asset for Windows, macOS, and Linux", () => {
     const assets = [
       { name: "other.exe", browser_download_url: "https://example.com/o.exe", size: 10 },
-      { name: "NotulAgentic.exe", browser_download_url: "https://example.com/n.exe", size: 20 },
+      { name: "notulagentic_installer.exe", browser_download_url: "https://example.com/n.exe", size: 20 },
       { name: "NotulAgentic-mac-arm64.dmg", browser_download_url: "https://example.com/arm.dmg", size: 30 },
       { name: "NotulAgentic-mac-x64.dmg", browser_download_url: "https://example.com/x64.dmg", size: 30 },
       { name: "NotulAgentic.AppImage", browser_download_url: "https://example.com/lin.AppImage", size: 40 }
     ];
-    expect(selectPlatformAsset(assets, "win32", "x64")?.name).toBe("NotulAgentic.exe");
+    expect(selectPlatformAsset(assets, "win32", "x64")?.name).toBe("notulagentic_installer.exe");
     expect(selectPlatformAsset(assets, "darwin", "arm64")?.name).toBe("NotulAgentic-mac-arm64.dmg");
     expect(selectPlatformAsset(assets, "darwin", "x64")?.name).toBe("NotulAgentic-mac-x64.dmg");
     expect(selectPlatformAsset(assets, "linux", "x64")?.name).toBe("NotulAgentic.AppImage");
@@ -54,7 +54,7 @@ describe("AppUpdater", () => {
             html_url: "https://github.com/owner/repo/releases/tag/v0.2.0",
             body: "Perbaikan performa dan auto-update",
             assets: [
-              "NotulAgentic.exe",
+              "notulagentic_installer.exe",
               "NotulAgentic-mac-arm64.dmg",
               "NotulAgentic-mac-x64.dmg",
               "NotulAgentic.AppImage"

@@ -1,0 +1,206 @@
+diff --git a/templates/nsis/assistedMessages.yml b/templates/nsis/assistedMessages.yml
+index 1a9dd3c0c7057aa976ed7cfff6ef2c4c1fdfbe74..e88780669e62844075358da36f15212451d32bc2 100644
+--- a/templates/nsis/assistedMessages.yml
++++ b/templates/nsis/assistedMessages.yml
+@@ -1,6 +1,7 @@
+ # assisted installer messages, see messages.yml for one-click installer messages
+ chooseInstallationOptions:
+   en: Choose Installation Options
++  id: Pilih Opsi Instalasi
+   de: Installationsoption wählen
+   ru: Выберите опции установки
+   sk: Vyberte možnosti inštalácie
+@@ -23,6 +24,7 @@ chooseInstallationOptions:
+   ko: 설치 옵션 선택
+ chooseUninstallationOptions:
+   en: Choose Uninstallation Options
++  id: Pilih Opsi Penghapusan
+   de: Deinstallationsoption wählen
+   ru: Выберите опции удаления
+   sk: Vyberte možnosti odinštalovania
+@@ -45,6 +47,7 @@ chooseUninstallationOptions:
+   ko: 제거 옵션 선택
+ whichInstallationShouldBeRemoved:
+   en: Which installation should be removed?
++  id: Instalasi mana yang ingin dihapus?
+   de: Welche Installation soll entfernt werden?
+   ru: Какую из установленных программ следует удалить?
+   sk: Ktorá inštalácia by mala byt odstránená?
+@@ -67,6 +70,7 @@ whichInstallationShouldBeRemoved:
+   ko: 어떤 설치 버전을 제거할까요?
+ whoShouldThisApplicationBeInstalledFor:
+   en: Who should this application be installed for?
++  id: Untuk siapa aplikasi ini dipasang?
+   de: Für wen soll diese Anwendung installiert werden?
+   ru: Для кого следует установить это приложение?
+   sk: Pre koho sa ma táto aplikacia inštalovať?
+@@ -89,6 +93,7 @@ whoShouldThisApplicationBeInstalledFor:
+   ko : 이 프로그램의 사용자는 누구인가요?
+ selectUserMode:
+   en: Please select whether you wish to make this software available to all users or just yourself
++  id: Pilih apakah aplikasi ini tersedia untuk semua pengguna atau hanya untuk Anda
+   de: Bitte wählen Sie, ob Sie die Anwendung nur für sich oder für alle Benutzer installieren möchten.
+   ru: Выберите, хотите ли Вы сделать эту программу доступной для всех пользователей, или только для себя
+   sk: Prosím vyberte či sa ma tento softvér inštalovať len pre Vás alebo pre všetkých uživateľov
+@@ -111,6 +116,7 @@ selectUserMode:
+   ko : 이 프로그램을 모든 사용자가 사용할 수 있도록 할 것인지 아니면 자신만 사용할 수 있도록 할 것인지 선택하십시오.
+ whichInstallationRemove:
+   en: This software is installed both per-machine (all users) and per-user.\nWhich installation you wish to remove?
++  id: Aplikasi ini terpasang untuk semua pengguna sekaligus untuk pengguna ini.\nInstalasi mana yang ingin dihapus?
+   de: Die Anwendung wurde für alle Benutzer und pro Benutzer installiert.\nWelche Installation möchten Sie entfernen?
+   ru: Эта программа установлена для всего компьютера (для всех пользователей) и для отдельного пользователя.\nКакую из установленных программ Вы хотите удалить?
+   sk: Tento softvér je nainštalovaný pre Vás a súčasne pre všetkých uživateľov.\nKtorú inštaláciu si želáte odstraniť?
+@@ -133,6 +139,7 @@ whichInstallationRemove:
+   ko: 이 프로그램은 시스템당(모든 사용자)또는 사용자별로 설치됩니다.\n어떤 설치를 제거하시겠습니까?
+ freshInstallForAll:
+   en: Fresh install for all users. (will prompt for admin credentials)
++  id: Instalasi baru untuk semua pengguna (akan meminta izin admin).
+   de: Neuinstallation für alle Benutzer durchführen. (Administratorrechte benötigt)
+   ru: Новая установка для всех пользователей. (Потребуются права администратора)
+   sk: Nová inštalácia pre všetkých uživateľov. (Bude potrebovať prihlásenie administrátora)
+@@ -155,6 +162,7 @@ freshInstallForAll:
+   ko: 모든 사용자를 위해 새로 설치. (관리자 자격 증명을 묻는 메시지가 표시됨)
+ freshInstallForCurrent:
+   en: Fresh install for current user only.
++  id: Instalasi baru hanya untuk pengguna ini.
+   de: Neuinstallation nur für den aktuellen Benutzer durchführen.
+   ru: Новая установка только для текущего пользователя.
+   cs: Nová instalace pro aktuálního uživatele.
+@@ -176,6 +184,7 @@ freshInstallForCurrent:
+   ko: 현재 사용자만 새로 설치합니다.
+ onlyForMe:
+   en: Only for &me
++  id: Hanya untuk &saya
+   de: Nur für &mich
+   ru: Только для &меня
+   sk: Iba pre mňa
+@@ -198,6 +207,7 @@ onlyForMe:
+   ko: &me 전용
+ forAll:
+   en: Anyone who uses this computer (&all users)
++  id: Semua pengguna &komputer ini
+   de: Für alle Benutzer dieses Computers (&alle Benutzer)
+   ru: Для &всех пользователей данного компьютера
+   sk: Pre každého kto použiva tento počitač (všetci uživatelia)
+@@ -220,6 +230,7 @@ forAll:
+   ko: 이 컴퓨터를 사용하는 모든 사람(&모든 사용자)
+ loginWithAdminAccount:
+   en: You need to login with an account that is a member of the admin group to continue...
++  id: Masuk dengan akun anggota grup admin untuk melanjutkan...
+   de: Um die Installation fortzusetzen müssen Sie sich mit einem Administrator-Account anmelden...
+   ru: Чтобы продолжить, Вам необходимо войти в учетную запись, которая входит в группу администраторов...
+   sk: Pre pokračovanie sa musíte zalogovať s účtom ktorý patrí do skupiny adminstrátorov...
+@@ -242,6 +253,7 @@ loginWithAdminAccount:
+   ko: 계속하려면 관리자 그룹의 구성원인 계정으로 로그인해야 합니다...
+ perUserInstallExists:
+   en: There is already a per-user installation.
++  id: Sudah ada instalasi untuk pengguna ini.
+   de: Es existiert bereits eine Installation für den ausgewählten Benutzer.
+   ru: Уже есть установленная программа для отдельного пользователя.
+   cs: Již existuje instalace pro uživatele.
+@@ -263,6 +275,7 @@ perUserInstallExists:
+   ko: 이미 사용자별 설치가 있습니다.
+ perUserInstall:
+   en: There is a per-user installation.
++  id: Ada instalasi untuk pengguna ini.
+   de: Benutzerinstallation bereits vorhanden.
+   ru: Есть установленная программа для отдельного пользователя.
+   cs: Instalace pro uživatele.
+@@ -284,6 +297,7 @@ perUserInstall:
+   ko: 사용자별로 설치되어 있습니다.
+ perMachineInstallExists:
+   en: There is already a per-machine installation.
++  id: Sudah ada instalasi untuk semua pengguna.
+   de: Es existiert bereits eine Installation für diesen Computer.
+   ru: Уже есть установленная программа для всего компьютера.
+   cs: Již existuje instalace pro tento počítač.
+@@ -305,6 +319,7 @@ perMachineInstallExists:
+   ko: 이미 머신별로 설치되어 있습니다.
+ perMachineInstall:
+   en: There is a per-machine installation.
++  id: Ada instalasi untuk semua pengguna.
+   de: Es existiert eine Installation für diesen Computer.
+   ru: Есть установленная программа для всего компьютера.
+   cs: Instalace pro tento počítač.
+@@ -326,6 +341,7 @@ perMachineInstall:
+   ko: 머신별로 설치되어 있습니다.
+ reinstallUpgrade:
+   en: Will reinstall/upgrade.
++  id: Akan dipasang ulang/diperbarui.
+   de: Die Anwendung wird aktualisiert.
+   ru: Приложение будет переустановлено/обновлено.
+   cs: Bude přeinstalováno/aktualizováno.
+@@ -347,6 +363,7 @@ reinstallUpgrade:
+   ko: 재설치/업그레이드합니다.
+ uninstall:
+   en: Will uninstall.
++  id: Akan dihapus.
+   de: Die Anwendung wird deinstalliert.
+   ru: Приложение будет удалено.
+   cs: Odinstaluje se.
+diff --git a/templates/nsis/messages.yml b/templates/nsis/messages.yml
+index 982e1b09e424c4f07ce7c1152fe5ce8b703f5f57..7dbd19bdbadb9ccd9e8372e123877aa2dffa8fbd 100644
+--- a/templates/nsis/messages.yml
++++ b/templates/nsis/messages.yml
+@@ -2,6 +2,7 @@
+ # en must be first (https://github.com/electron-userland/electron-builder/issues/2517)
+ win7Required:
+   en: Windows 7 and above is required
++  id: Butuh Windows 7 atau lebih baru
+   de: Windows 7 oder höher wird vorausgesetzt
+   it: È necessario disporre del sistema operativo Windows 7 e successivi
+   fr: Windows 7 (ou une version ultérieure) est requis
+@@ -24,6 +25,7 @@ win7Required:
+   da: Windows 7 og højere er nødvendig
+ x64WinRequired:
+   en: 64-bit Windows is required
++  id: Butuh Windows 64-bit
+   de: 64-Bit-Windows wird vorausgesetzt
+   it: È necessario disporre di un sistema operativo Windows a 64 bit
+   fr: Windows 64 bits est requis
+@@ -46,6 +48,7 @@ x64WinRequired:
+   da: 64-bit Windows er påkrævet
+ appRunning:
+   en: "${PRODUCT_NAME} is running.\nClick OK to close it.\nIf it doesn't close, try closing it manually."
++  id: "${PRODUCT_NAME} sedang berjalan.\nKlik OK untuk menutupnya.\nKalau tidak tertutup, tutup secara manual."
+   ar: "‫إن ${PRODUCT_NAME} يعمل حاليا.\n‫يُرجى الضغط على « موافق » لغلقه.\n‫إذا لم يُغلَق، يُرجى محاولة إغلاقه يدويا."
+   az: "${PRODUCT_NAME} işləyir.\nBağlamaq üçün \"Oldu\"ya klikləyin.\nƏgər bağlanmasa, əllə bağlamağa çalışın."
+   ca: "${PRODUCT_NAME}s'executa.\nFeu clic a D'acord per tancar-la.\nSi no es tanca, proveu de tancar-la manualment."
+@@ -129,6 +132,7 @@ appCannotBeClosed:
+   zh_TW: "${PRODUCT_NAME} 無法關閉。\n請手動關閉它，然後按一下重試以繼續。"
+ installing:
+   en: Installing, please wait...
++  id: Sedang memasang, mohon tunggu...
+   de: Installation läuft, bitte warten...
+   it: Attendere prego. Installazione in corso...
+   fr: En cours d’installation... Veuillez patienter s'il vous plaît.
+@@ -151,6 +155,7 @@ installing:
+   da: Installerer, vent venligst...
+ areYouSureToUninstall:
+   en: Are you sure you want to uninstall ${PRODUCT_NAME}?
++  id: Yakin ingin menghapus ${PRODUCT_NAME}?
+   de: Sind Sie sicher, dass Sie ${PRODUCT_NAME} deinstallieren möchten?
+   it: Sicuro di voler procedere alla disinstallazione di ${PRODUCT_NAME}?
+   fr: Etes-vous sûr(e) de vouloir désinstaller ${PRODUCT_NAME}?
+@@ -173,6 +178,7 @@ areYouSureToUninstall:
+   da: Er du sikker på, at du vil afinstallere ${PRODUCT_NAME}?
+ decompressionFailed:
+   en: Failed to decompress files. Please try running the installer again.
++  id: Gagal mengekstrak file. Coba jalankan installer lagi.
+   ar: "‫لقد فشل وينْدوزْ في فك ضغط الملفات. يُرجى محاولة تشغيل أداة التثبيت مرة أخرى."
+   az: Faylların sıxışdırması açılmadı. Zəhmət olmasa quraşdırıcını yenidən işə salmağa çalışın.
+   ca: No s'han pogut descomprimir els fitxers. Si us plau, proveu d'executar l'instal·lador un altre cop.
+@@ -205,6 +211,7 @@ decompressionFailed:
+   zh_TW: 解壓縮檔案失敗。 請嘗試再次執行安裝程式。
+ uninstallFailed:
+   en: Failed to uninstall old application files. Please try running the installer again.
++  id: Gagal menghapus file aplikasi lama. Coba jalankan installer lagi.
+   ar: ‫لقد فشل إلغاء التثبيت ملفات التطبيق. يُرجى محاولة تشغيل أداة التثبيت مرة أخرى.
+   az: Köhnə tətbiq faylları silinmədi. Zəhmət olmasa quraşdırıcını yenidən işə salmağa çalışın.
+   ca: No s'han pogut desinstal·lar els fitxers d'aplicacions antics. Si us plau, proveu d'executar l'instal·lador un altre cop.
+@@ -237,4 +244,5 @@ uninstallFailed:
+   zh_TW: 無法俺安裝舊的應用程式檔案。 請嘗試再次執行安裝程式。
+ appClosing:
+   en: "Closing running ${PRODUCT_NAME}..."
++  id: Menutup ${PRODUCT_NAME} yang sedang berjalan...
+   cs: "Ukončuji aplikaci ${PRODUCT_NAME}..."

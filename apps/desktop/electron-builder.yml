@@ -2,6 +2,7 @@ appId: io.github.makhdanramadhan.notulagentic
 productName: NotulAgentic
 asar: true
 compression: normal
+icon: assets/icon.png
 directories:
   output: release
 files:
@@ -22,17 +23,26 @@ extraResources:
   - from: ../../resources/tray@2x.png
     to: tray@2x.png
 win:
-  signAndEditExecutable: false
+  signExecutable: false
   target:
     - target: nsis
       arch: [x64]
 nsis:
-  artifactName: NotulAgentic.exe
+  artifactName: notulagentic_installer.exe
   differentialPackage: false
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  shortcutName: NotulAgentic
+  uninstallDisplayName: NotulAgentic
+  license: ../../LICENSE
+  installerSidebar: assets/installerSidebar.bmp
+  uninstallerSidebar: assets/installerSidebar.bmp
+  installerLanguages: [id_ID, en_US]
+  multiLanguageInstaller: true
+  displayLanguageSelector: true
+  include: assets/installer.nsh
 mac:
   identity: null
   category: public.app-category.productivity

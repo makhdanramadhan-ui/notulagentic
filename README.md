@@ -118,14 +118,14 @@ Download the installer for your operating system from [GitHub Releases](https://
 
 | Platform | File | Direct Download |
 |---|---|---|
-| Windows (x64) | `NotulAgentic.exe` | [Download for Windows](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic.exe) |
+| Windows (x64) | `notulagentic_installer.exe` | [Download for Windows](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/notulagentic_installer.exe) |
 | macOS (Apple Silicon) | `NotulAgentic-mac-arm64.dmg` | [Download for macOS (arm64)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic-mac-arm64.dmg) |
 | macOS (Intel) | `NotulAgentic-mac-x64.dmg` | [Download for macOS (x64)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic-mac-x64.dmg) |
 | Linux (x64) | `NotulAgentic.AppImage` | [Download for Linux (AppImage)](https://github.com/makhdanramadhan-ui/notulagentic/releases/latest/download/NotulAgentic.AppImage) |
 
 ### Platform notes
 
-- **Windows**: Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
+- **Windows**: Run `notulagentic_installer.exe`, choose the language and the install folder (the installer shows the required space and warns when the drive is too small), then wait for the progress to finish. `NotulAgentic.exe` and its shortcuts are created in the chosen folder. Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
 - **macOS**: Open the `.dmg`, drag **NotulAgentic** into Applications. If macOS Gatekeeper blocks the first launch on an unsigned app, run `xattr -cr /Applications/NotulAgentic.app` or right-click → **Open**.
 - **Linux**: Make the AppImage executable (`chmod +x NotulAgentic.AppImage`) and run `./NotulAgentic.AppImage`.
 - **First launch & updates**: The first launch imports and publishes the bundled n8n workflows, which took 1.5–3.5 minutes on a Windows test machine; a later launch on the same idle machine took 13 seconds. Future releases are detected automatically inside the app with one-click download and install.
