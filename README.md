@@ -125,7 +125,7 @@ Download the installer for your operating system from [GitHub Releases](https://
 
 ### Platform notes
 
-- **Windows**: Run `notulagentic_installer.exe`, choose the language and the install folder (the installer shows the required space and warns when the drive is too small), then wait for the progress to finish. `NotulAgentic.exe` and its shortcuts are created in the chosen folder. Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
+- **Windows**: Run `notulagentic_installer.exe`, choose the language and the install folder (the installer shows the required space and warns when the drive is too small), then wait for the progress to finish. Everything NotulAgentic needs, including its data (history, settings, n8n workflows) in a `data` subfolder, stays in the chosen folder; data from an older install is moved there on first launch. Because this release is not yet signed with a paid Windows code-signing certificate, Windows SmartScreen may show a warning; choose **More info** then **Run anyway**.
 - **macOS**: Open the `.dmg`, drag **NotulAgentic** into Applications. If macOS Gatekeeper blocks the first launch on an unsigned app, run `xattr -cr /Applications/NotulAgentic.app` or right-click → **Open**.
 - **Linux**: Make the AppImage executable (`chmod +x NotulAgentic.AppImage`) and run `./NotulAgentic.AppImage`.
 - **First launch & updates**: The first launch imports and publishes the bundled n8n workflows, which took 1.5–3.5 minutes on a Windows test machine; a later launch on the same idle machine took 13 seconds. Future releases are detected automatically inside the app with one-click download and install.

@@ -24,6 +24,7 @@ import {
   type OwnerCredentials
 } from "./supervisor.js";
 import { AppUpdater, type UpdateState } from "./updater.js";
+import { installDataLayout, migrateLegacyData } from "./dataDir.js";
 import { openLoginTerminal } from "./cliLogin.js";
 
 const {
@@ -48,6 +49,15 @@ const repoRoot = path.resolve(desktopDir, "..", "..");
 
 if (process.env.NA_USER_DATA_DIR) {
   app.setPath("userData", process.env.NA_USER_DATA_DIR);
+} else if (app.isPackaged && process.platform === "win32") {
+  const layout = installDataLayout(app.getPath("exe"));
+  migrateLegacyData(app.getPath("userData"), layout.root);
+  app.setPath("userData", layout.root);
+  mkdirSync(layout.temp, { recursive: true });
+  process.env.TEMP = layout.temp;
+  process.env.TMP = layout.temp;
+  app.setAppLogsPath(layout.logs);
+  app.setPath("crashDumps", layout.crashDumps);
 }
 
 interface StoredRuntimeSecrets {

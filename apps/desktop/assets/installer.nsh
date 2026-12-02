@@ -67,26 +67,18 @@
   !else
     Var naDeleteData
     Var naDataCheckbox
-    Var naDataDir
 
     LangString naDataTitle ${LANG_INDONESIAN} "Data aplikasi"
     LangString naDataTitle ${LANG_ENGLISH} "Application data"
     LangString naDataSubtitle ${LANG_INDONESIAN} "Pilih apakah data NotulAgentic ikut dihapus."
     LangString naDataSubtitle ${LANG_ENGLISH} "Choose whether NotulAgentic data is removed too."
-    LangString naDataInfo ${LANG_INDONESIAN} "Data aplikasi (riwayat ringkasan, pengaturan, provider, routine, dan workflow n8n) disimpan terpisah di:$\r$\n$naDataDir$\r$\n$\r$\nBiarkan tidak dicentang kalau ingin memakainya lagi setelah memasang ulang."
-    LangString naDataInfo ${LANG_ENGLISH} "Application data (summary history, settings, providers, routines, and n8n workflows) is stored separately in:$\r$\n$naDataDir$\r$\n$\r$\nLeave this unchecked to keep it for a future reinstall."
+    LangString naDataInfo ${LANG_INDONESIAN} "Data aplikasi (riwayat ringkasan, pengaturan, provider, routine, dan workflow n8n) ada di folder instalasi:$\r$\n$INSTDIR\data$\r$\n$\r$\nBiarkan tidak dicentang kalau ingin memakainya lagi setelah memasang ulang di folder yang sama."
+    LangString naDataInfo ${LANG_ENGLISH} "Application data (summary history, settings, providers, routines, and n8n workflows) lives in the install folder:$\r$\n$INSTDIR\data$\r$\n$\r$\nLeave this unchecked to keep it for a future reinstall into the same folder."
     LangString naDataCheck ${LANG_INDONESIAN} "Hapus juga data aplikasi NotulAgentic"
     LangString naDataCheck ${LANG_ENGLISH} "Also delete NotulAgentic application data"
 
     Function un.naDataPageCreate
       !insertmacro MUI_HEADER_TEXT "$(naDataTitle)" "$(naDataSubtitle)"
-      ${if} $installMode == "all"
-        SetShellVarContext current
-        StrCpy $naDataDir "$APPDATA\@notulagentic\desktop"
-        SetShellVarContext all
-      ${else}
-        StrCpy $naDataDir "$APPDATA\@notulagentic\desktop"
-      ${endif}
       nsDialogs::Create 1018
       Pop $0
       ${NSD_CreateLabel} 0 0 100% 64u "$(naDataInfo)"
@@ -105,16 +97,38 @@
   !endif
 !macroend
 
+!macro customInstall
+  CreateDirectory "$INSTDIR\data"
+  ${if} $installMode == "all"
+    nsExec::Exec `"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant *S-1-5-32-545:(OI)(CI)M /T /Q`
+    Pop $R2
+  ${endif}
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
   ${andIf} $naDeleteData == ${BST_CHECKED}
-    ${if} $installMode == "all"
-      SetShellVarContext current
-    ${endif}
-    RMDir /r "$APPDATA\@notulagentic\desktop"
-    RMDir "$APPDATA\@notulagentic"
-    ${if} $installMode == "all"
-      SetShellVarContext all
-    ${endif}
+    nsExec::Exec `"$SYSDIR\cmd.exe" /c rd /s /q "\\?\$INSTDIR\data"`
+    Pop $R2
   ${endIf}
+!macroend
+
+!macro customRemoveFiles
+  SetOutPath $TEMP
+  FindFirst $R0 $R1 "$INSTDIR\*"
+  ${DoWhile} $R1 != ""
+    ${If} $R1 != "."
+    ${AndIf} $R1 != ".."
+    ${AndIf} $R1 != "data"
+      ${If} ${FileExists} "$INSTDIR\$R1\*"
+        nsExec::Exec `"$SYSDIR\cmd.exe" /c rd /s /q "\\?\$INSTDIR\$R1"`
+        Pop $R2
+      ${Else}
+        Delete "$INSTDIR\$R1"
+      ${EndIf}
+    ${EndIf}
+    FindNext $R0 $R1
+  ${Loop}
+  FindClose $R0
+  RMDir "$INSTDIR"
 !macroend
