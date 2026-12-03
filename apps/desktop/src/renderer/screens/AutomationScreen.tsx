@@ -147,7 +147,11 @@ function makeDefaultManualPlan(connections: ConnectionRecord[]): RoutinePlan {
             params: { inputTypes: [], range: { kind: "previous_week", weekStartsOn: "monday" } }
           },
       { id: "s2", block: "logic.skip_if_empty", params: {} },
-      { id: "s3", block: "process.summarize", params: { template: "default", mode: "deterministic" } },
+      {
+        id: "s3",
+        block: "process.summarize",
+        params: { template: "default", mode: "deterministic" }
+      },
       { id: "s4", block: "output.history", params: {} }
     ],
     missedRunPolicy: "ask"
@@ -181,7 +185,11 @@ export function AutomationScreen() {
   const [building, setBuilding] = useState(false);
 
   const [draftPlan, setDraftPlan] = useState<RoutinePlan | null>(null);
-  const [planDiff, setPlanDiff] = useState<{ added: string[]; changed: string[]; removed: string[] } | null>(null);
+  const [planDiff, setPlanDiff] = useState<{
+    added: string[];
+    changed: string[];
+    removed: string[];
+  } | null>(null);
   const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>([]);
   const [permReviewed, setPermReviewed] = useState(false);
   const [dryRunResult, setDryRunResult] = useState<RoutineRunRecord | null>(null);
@@ -560,7 +568,10 @@ export function AutomationScreen() {
                   "NotulAgentic is self-hosted: no server of ours runs your routines. For routines to run on schedule:"
                 )}
               </p>
-              <ul className="m-0 pl-5 text-[13px] flex flex-col gap-1" style={{ color: "var(--text-2)" }}>
+              <ul
+                className="m-0 pl-5 text-[13px] flex flex-col gap-1"
+                style={{ color: "var(--text-2)" }}
+              >
                 <li>
                   {tr("Perangkat harus", "The device must be")}{" "}
                   <strong>{tr("menyala dan tidak dalam mode sleep", "on and not asleep")}</strong>.
@@ -658,8 +669,8 @@ export function AutomationScreen() {
         </GlassPanel>
       ) : null}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        <GlassPanel className="xl:col-span-3 p-4 flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
+        <GlassPanel className="p-4 flex flex-col gap-3">
           <NeuSegmented
             fill
             ariaLabel={tr("Filter routine", "Filter routines")}
@@ -724,7 +735,7 @@ export function AutomationScreen() {
           )}
         </GlassPanel>
 
-        <GlassPanel className="xl:col-span-5 p-4 flex flex-col gap-3 min-h-[520px]">
+        <GlassPanel className="p-4 flex flex-col gap-3 min-h-[520px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <NeuSegmented
               ariaLabel={tr("Mode penyusun", "Builder mode")}
@@ -1081,7 +1092,7 @@ export function AutomationScreen() {
           ) : null}
         </GlassPanel>
 
-        <GlassPanel className="xl:col-span-4 p-4 flex flex-col gap-3">
+        <GlassPanel className="p-4 flex flex-col gap-3">
           <h2 className="text-[15px] font-bold m-0 flex items-center gap-2">
             <CalendarClock className="w-4 h-4" /> {tr("Pratinjau rencana", "Plan preview")}
           </h2>
@@ -1180,7 +1191,11 @@ export function AutomationScreen() {
                     )}
                   </div>
                   {dryRunResult.outputs.map((o, idx) => (
-                    <div key={idx} className="whitespace-pre-wrap" style={{ color: "var(--text-2)" }}>
+                    <div
+                      key={idx}
+                      className="whitespace-pre-wrap"
+                      style={{ color: "var(--text-2)" }}
+                    >
                       {String(o.preview ?? JSON.stringify(o))}
                     </div>
                   ))}
