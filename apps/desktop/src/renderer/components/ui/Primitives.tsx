@@ -42,7 +42,9 @@ export function GlassPanel({
   strong?: boolean;
   className?: string;
 }) {
-  return <div className={`${strong ? "glass-strong" : "glass-panel"} ${className}`}>{children}</div>;
+  return (
+    <div className={`${strong ? "glass-strong" : "glass-panel"} ${className}`}>{children}</div>
+  );
 }
 
 export function NeuButton({
@@ -124,11 +126,11 @@ export function NeuSegmented<T extends string>({
   fill?: boolean;
 }) {
   const groupId = useId();
-  return (
+  const group = (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`neu-inset items-center gap-1 p-1 ${fill ? "flex w-full" : "inline-flex"}`}
+      className={`neu-inset gap-1 p-1 ${fill ? "grid grid-cols-2 @xs:grid-cols-4" : "inline-flex items-center"}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -139,7 +141,7 @@ export function NeuSegmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`relative min-h-[36px] py-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer border-0 bg-transparent whitespace-nowrap ${fill ? "flex-1 min-w-0 px-1.5" : "px-3.5"}`}
+            className={`relative min-h-[36px] py-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer border-0 bg-transparent whitespace-nowrap ${fill ? "px-2.5" : "px-3.5"}`}
             style={{ color: active ? "var(--accent-text)" : "var(--text-2)" }}
           >
             {active ? (
@@ -159,6 +161,7 @@ export function NeuSegmented<T extends string>({
       })}
     </div>
   );
+  return fill ? <div className="@container w-full">{group}</div> : group;
 }
 
 export function ModeBadge({ mode, label }: { mode: ResultMode; label?: string }) {
